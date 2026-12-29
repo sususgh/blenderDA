@@ -10,6 +10,15 @@
 - 3D 动画：物体关键帧、时间轴、镜头动画和预览渲染。
 - 场景交付：灯光、相机、Cycles/Eevee（以当前 BlenderDA 构建支持为准）、BLEND、GLB/glTF、FBX、OBJ、STL。
 
+## 自包含引擎包（目标分发形态）
+最终面向用户的 ZIP 安装包应同时包含 Skill 脚本和 BlenderDA 运行引擎，用户不需要另外下载或手动填写引擎路径。`scripts/engine_launcher.py` 会按操作系统和 CPU 架构自动定位 `runtime/<platform>/` 并启动 worker。
+
+**重要：当前 Git 开发分支只提交了打包器和启动器源码，尚未提交/生成编译后的 BlenderDA 二进制运行时。** 需先成功构建本仓库，再使用：
+```bash
+python scripts/build_bundle.py --engine-dir "D:/BlenderDA/build_windows/bin/Release" --output ./Dafeiyu-BlenderDA-Skill-windows.zip --platform windows-x64
+```
+每个平台分别打包；不能把 Windows 二进制当作 Android/macOS/Linux 引擎。分发 BlenderDA 二进制时必须核对当前源码版本的许可证、保留版权声明，并按适用 GPL 版本提供完整对应源代码和构建/安装脚本。详见 `bundle-manifest.json` 和 `THIRD_PARTY_NOTICES.md`（由打包器生成）。
+
 ## 引擎约束
 唯一生产引擎为 BlenderDA。不会自动改用其他软件或在线生成引擎。仓库是 Blender 源码镜像；源码仓库不等于已安装的可执行程序。必须先构建/安装该仓库产出的 BlenderDA，并配置 BLENDERDA_EXE。
 
@@ -38,6 +47,11 @@
 - tests/test_contract.py：协议静态测试。
 
 ## Windows 启动示例
+完整安装包中直接运行：
+```powershell
+python .\\scripts\\engine_launcher.py --request .\\scene-request.json
+```
+
 PowerShell:
 $env:BLENDERDA_EXE = "D:\BlenderDA\build_windows\bin\Release\blender.exe"
 & $env:BLENDERDA_EXE --background --python ".\dafeiyu_skill\scripts\blenderda_worker.py" -- --request ".\scene-request.json"
