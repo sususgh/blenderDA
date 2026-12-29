@@ -394,7 +394,10 @@ class _Handler(BaseHTTPRequestHandler):
                 "inspect_scene", "create_mesh", "create_cube", "create_uv_sphere", "create_cylinder", "create_plane", "create_cone", "create_torus", "create_monkey",
                 "select_object", "add_modifier", "apply_modifier", "shade_smooth", "set_pbr_material", "uv_smart_project", "create_basic_rig", "insert_pose_keyframe",
                 "set_active_material_color", "set_active_transform", "rename_active", "uv_smart_project", "create_basic_rig", "insert_pose_keyframe", "insert_transform_keyframe",
-                "set_frame_range", "render_still", "save_blend",\n                "sculpt_refine_mesh", "clean_mesh_topology", "add_multires_sculpt_levels",\n                "inspect_skin_weights", "repair_skin_weights", "generate_starter_action",\n                "preview_character_action", "create_procedural_pbr_material", "pack_uv_islands", "bake_pbr_texture"
+                "set_frame_range", "render_still", "save_blend",
+                "sculpt_refine_mesh", "clean_mesh_topology", "add_multires_sculpt_levels",
+                "inspect_skin_weights", "repair_skin_weights", "generate_starter_action",
+                "preview_character_action", "create_procedural_pbr_material", "pack_uv_islands", "bake_pbr_texture"
             ]})
         else:
             _json_response(self, 404, {"ok": False, "error": "not_found"})
