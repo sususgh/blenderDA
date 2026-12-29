@@ -49,3 +49,14 @@ Additional 0.2.1 development actions:
 - Named pose-bone transform keyframes.
 
 The basic rig builder is not a guaranteed production auto-rigger. Automatic weights may fail on difficult topology; inspect the armature, weights and deformations manually before delivery.
+
+
+## Run the Blender smoke test
+
+From the repository root, with Blender installed and available on PATH:
+
+```powershell
+blender --background --python tests/blender_bridge_smoke_test.py
+```
+
+The test creates a temporary cube, assigns a PBR material, generates a UV layer, adds a bevel modifier, inserts a transform keyframe, inspects the scene, and saves a temporary `.blend` file. A successful run prints `DSH Blender bridge smoke test: PASS`. This test still needs to be run against the user's actual Blender build.
