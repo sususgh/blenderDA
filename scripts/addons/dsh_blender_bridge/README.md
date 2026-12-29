@@ -1,0 +1,30 @@
+# DSH Blender Control Bridge
+
+This add-on exposes a **loopback-only** HTTP API for BigFish/DSH. It is intentionally separate from the BigFish Skill package: the add-on performs operations inside Blender, while the Skill describes the workflow and the MCP server exposes callable tools to DSH.
+
+## Install
+
+1. Install this folder as the add-on package `dsh_blender_bridge` (ZIP the folder, then use Blender Preferences → Add-ons/Extensions → Install from Disk).
+2. Enable **DSH Blender Control Bridge**.
+3. Open its Preferences and set a random token with at least 24 characters.
+4. Click **Start DSH Bridge**.
+5. Keep Blender running while DSH is controlling it.
+
+The bridge listens only on `127.0.0.1`, default port `8765`. It does not expose a LAN or public endpoint.
+
+## API
+
+- `GET http://127.0.0.1:8765/health`
+- `GET http://127.0.0.1:8765/tools`
+- `POST http://127.0.0.1:8765/execute` with `Authorization: Bearer <token>` and JSON `{"action":"create_cube","params":{"size":2}}`
+
+Supported actions: `inspect_scene`, `create_cube`, `create_uv_sphere`, `create_cylinder`, `set_active_material_color`, `set_active_transform`, `rename_active`, and `save_blend`.
+
+All Blender API operations are queued and executed on Blender's main thread. The HTTP worker does not call `bpy` directly. Arbitrary Python execution, shell execution, remote binding, and unauthenticated mutations are not exposed.
+
+## Security and limitations
+
+- Use a unique local token and keep it private.
+- Do not bind this service to `0.0.0.0` or forward the port.
+- The first release is a safe foundation, not a complete autonomous character-modeling engine. Complex mesh editing, sculpting, rigging, animation, and rendering workflows will be added after this connection layer passes real Blender tests.
+- The add-on must be enabled and the bridge started in Blender before DSH tools can operate.
