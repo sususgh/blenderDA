@@ -139,7 +139,7 @@ jobs:
             throw "Bundle manifest does not confirm the embedded engine"
           }
           $request = Join-Path $env:RUNNER_TEMP "dafeiyu-smoke-request.json"
-          & python $launcher --request $request
+          & powershell -NoProfile -ExecutionPolicy Bypass -File $launcher -Request $request
           if ($LASTEXITCODE -ne 0) { throw "Bundled launcher smoke test failed" }
           Write-Host "DAFEIYU_SELF_CONTAINED_BUNDLE_OK"
 
