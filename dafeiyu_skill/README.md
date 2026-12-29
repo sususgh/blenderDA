@@ -11,7 +11,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\engine_launcher.ps
 
 PowerShell 是 Windows 自带组件。启动器自动识别 CPU 架构，只从包内 `runtime/<platform>/` 寻找 BlenderDA；不会偷偷回退到系统软件。
 
-## 自动构建与下载
+## AI 工作站目标\n完整工作站界面、实时视口、鼠标控制、显卡适配、网络参考搜索和图片参考流程的产品规格见 [WORKSTATION_SPEC.md](./WORKSTATION_SPEC.md)。这些是后续开发与验收目标，不代表当前 Skill 已经全部实现。\n\n## 自动构建与下载
 工作流：`.github/workflows/dafeiyu-runtime-windows.yml`。
 
 工作流会：
