@@ -199,6 +199,87 @@ def _dispatch(action, params):
         obj.data.materials.append(mat)
         return {"object": obj.name, "material": mat.name, "base_color": rgba, "metallic": metallic, "roughness": roughness}
 
+    if action == "uv_smart_project":
+        obj = bpy.context.view_layer.objects.active
+        if obj is None or obj.type != "MESH":
+            raise ValueError("Select an active mesh object")
+        if obj.mode != "OBJECT":
+            bpy.ops.object.mode_set(mode="OBJECT")
+        bpy.ops.object.select_all(action="DESELECT")
+        obj.select_set(True)
+        bpy.context.view_layer.objects.active = obj
+        bpy.ops.object.mode_set(mode="EDIT")
+        bpy.ops.mesh.select_all(action="SELECT")
+        bpy.ops.uv.smart_project(island_margin=max(0.0, min(float(params.get("margin", 0.02)), 0.2)))
+        bpy.ops.object.mode_set(mode="OBJECT")
+        return {"object": obj.name, "uv_layers": [uv.name for uv in obj.data.uv_layers]}
+
+    if action == "create_basic_rig":
+        mesh_obj = bpy.context.view_layer.objects.active
+        if mesh_obj is None or mesh_obj.type != "MESH":
+            raise ValueError("Select the character mesh as the active object before rigging")
+        bones = params.get("bones")
+        if not isinstance(bones, list) or len(bones) < 2 or len(bones) > 100:
+            raise ValueError("bones must contain between 2 and 100 bone definitions")
+        arm_data = bpy.data.armatures.new(str(params.get("name", "DSH_Rig"))[:100])
+        arm_obj = bpy.data.objects.new(arm_data.name, arm_data)
+        bpy.context.collection.objects.link(arm_obj)
+        bpy.ops.object.select_all(action="DESELECT")
+        arm_obj.select_set(True)
+        bpy.context.view_layer.objects.active = arm_obj
+        bpy.ops.object.mode_set(mode="EDIT")
+        created = {}
+        try:
+            for item in bones:
+                if not isinstance(item, dict):
+                    raise ValueError("each bone definition must be an object")
+                name = str(item.get("name", "")).strip()
+                head = item.get("head")
+                tail = item.get("tail")
+                if not name or not isinstance(head, list) or not isinstance(tail, list) or len(head) != 3 or len(tail) != 3:
+                    raise ValueError("each bone needs name and 3D head/tail coordinates")
+                bone = arm_data.edit_bones.new(name[:64])
+                bone.head = tuple(float(v) for v in head)
+                bone.tail = tuple(float(v) for v in tail)
+                if (bone.tail - bone.head).length < 0.0001:
+                    bone.tail.y += 0.01
+                created[name] = bone
+            for item in bones:
+                parent_name = item.get("parent")
+                if parent_name:
+                    if parent_name not in created:
+                        raise ValueError("unknown parent bone: " + str(parent_name))
+                    created[str(item["name"])].parent = created[parent_name]
+        finally:
+            bpy.ops.object.mode_set(mode="OBJECT")
+        bpy.ops.object.select_all(action="DESELECT")
+        mesh_obj.select_set(True)
+        arm_obj.select_set(True)
+        bpy.context.view_layer.objects.active = arm_obj
+        try:
+            bpy.ops.object.parent_set(type="ARMATURE_AUTO")
+            weighted = True
+            warning = None
+        except Exception as exc:
+            weighted = False
+            warning = "Armature created, but automatic weights failed: " + str(exc)
+        return {"armature": arm_obj.name, "bones": len(arm_data.bones), "automatic_weights": weighted, "warning": warning}
+
+    if action == "insert_pose_keyframe":
+        arm_obj = bpy.context.view_layer.objects.active
+        if arm_obj is None or arm_obj.type != "ARMATURE":
+            raise ValueError("Select an armature as the active object")
+        bone_name = str(params.get("bone", "")).strip()
+        pose_bone = arm_obj.pose.bones.get(bone_name) if bone_name else None
+        if pose_bone is None:
+            raise ValueError("Pose bone not found: " + bone_name)
+        frame = max(1, min(int(params.get("frame", 1)), 100000))
+        bpy.context.scene.frame_set(frame)
+        pose_bone.keyframe_insert(data_path="location", frame=frame, group=bone_name)
+        pose_bone.keyframe_insert(data_path="rotation_euler", frame=frame, group=bone_name)
+        pose_bone.keyframe_insert(data_path="scale", frame=frame, group=bone_name)
+        return {"armature": arm_obj.name, "bone": bone_name, "keyframe": frame}
+
     if action == "insert_transform_keyframe":
         obj = bpy.context.view_layer.objects.active
         if obj is None:
@@ -308,7 +389,7 @@ class _Handler(BaseHTTPRequestHandler):
         elif self.path == "/tools":
             _json_response(self, 200, {"ok": True, "actions": [
                 "inspect_scene", "create_mesh", "create_cube", "create_uv_sphere", "create_cylinder", "create_plane", "create_cone", "create_torus", "create_monkey",
-                "select_object", "add_modifier", "apply_modifier", "shade_smooth", "set_pbr_material",
+                "select_object", "add_modifier", "apply_modifier", "shade_smooth", "set_pbr_material", "uv_smart_project", "create_basic_rig", "insert_pose_keyframe",
                 "set_active_material_color", "set_active_transform", "rename_active", "insert_transform_keyframe",
                 "set_frame_range", "render_still", "save_blend"
             ]})
