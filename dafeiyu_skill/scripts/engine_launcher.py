@@ -31,7 +31,7 @@ def platform_key():
 def find_engine():
     key = platform_key()
     runtime = ROOT / "runtime" / key
-    names = ("blender.exe",) if key.startswith("windows") else ("blender",)
+    names = ("blender.exe",) if key.startswith("windows") else (("Blender.app/Contents/MacOS/Blender", "blender") if key.startswith("macos") else ("blender",))
     for name in names:
         candidate = runtime / name
         if candidate.is_file():
