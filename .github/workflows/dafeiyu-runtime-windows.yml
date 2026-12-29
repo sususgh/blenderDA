@@ -4,7 +4,7 @@ on:
   push:
     paths:
       - ".github/workflows/dafeiyu-runtime-windows.yml"
-      - "dafeiyu_skill/**"
+      - "dafeiyu_skill/scripts/**"\n      - "dafeiyu_skill/schemas/**"
       - "CMakeLists.txt"
       - "GNUmakefile"
       - "build_files/windows/**"
@@ -44,7 +44,7 @@ jobs:
           lfs: true
           fetch-depth: 0
 
-      - name: Build BlenderDA release runtime
+      - name: Set up Python for Skill packaging\n        uses: actions/setup-python@v5\n        with:\n          python-version: "3.11"\n\n      - name: Build BlenderDA release runtime
         shell: cmd
         run: |
           call make.bat full 2022 x64 builddir %GITHUB_WORKSPACE%\build_dafeiyu
