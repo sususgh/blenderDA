@@ -1,0 +1,23 @@
+name: DSH Blender bridge syntax
+
+on:
+  pull_request:
+    paths:
+      - "scripts/addons/dsh_blender_bridge/**"
+      - "tests/*blender*"
+      - ".github/workflows/dsh-blender-bridge.yml"
+  push:
+    branches:
+      - "feature/dsh-blender-control"
+
+jobs:
+  python-syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile add-on and smoke tests
+        run: |
+          python -m compileall -q scripts/addons/dsh_blender_bridge tests/blender_bridge_smoke_test.py tests/advanced_workflows_smoke_test.py
