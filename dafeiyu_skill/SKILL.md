@@ -31,7 +31,7 @@ description: Create, refine, texture, rig, animate, render, and export 3D assets
 - High detail：Production 加次级/微观细节、表面变化、变形测试、动画润色和高质量渲染。
 纯文本提示不能保证雕刻级或摄影测量级精度；需要参考图和多轮检查。单次程序化生成仅是初稿，不等于最终精细模型。
 
-## 执行方式
+## 执行方式\n最终用户包通过 `.github/workflows/dafeiyu-runtime-windows.yml` 从本仓库源码构建 Windows x64 引擎，运行引擎与人物骨架 smoke test，再上传自包含 ZIP。只有该工作流成功并产出 Artifact 后，才可称为 Windows x64 一体化安装包。
 优先通过 Skill 自带的引擎启动器运行（完整安装包已包含对应平台的 BlenderDA runtime）：
 ```bash
 python scripts/engine_launcher.py --request ./scene-request.json
@@ -42,7 +42,7 @@ python scripts/engine_launcher.py --request ./scene-request.json
 python scripts/build_bundle.py --engine-dir "/path/to/BlenderDA-build" --output ./Dafeiyu-BlenderDA-Skill-windows.zip --platform windows-x64 --source-revision <full-source-commit-sha>
 ```
 
-构建目录必须来自本仓库 `sususgh/blenderDA` 的成功构建，并包含完整运行依赖。每种操作系统/CPU 架构分别制作一个安装包。打包器会生成运行文件 SHA-256 清单。分发引擎二进制时必须保留许可声明，并按适用 GPL 版本提供完整对应源代码及构建/安装脚本。当前仓库的许可证标识存在冲突，核查完成前不得发布二进制安装包。
+构建目录必须来自本仓库 `sususgh/blenderDA` 的成功构建，并包含完整运行依赖。每种操作系统/CPU 架构分别制作一个安装包。打包器会生成运行文件 SHA-256 清单。分发引擎二进制时必须随包保留对应许可证与第三方版权声明，并按适用许可要求提供对应源码及必要构建/安装材料。
 
 底层手动调试时，也可用 BlenderDA 自身的可执行文件运行 scripts/blenderda_worker.py：
 PowerShell 示例：
