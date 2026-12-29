@@ -6,6 +6,7 @@ import sys
 import traceback
 from pathlib import Path
 import bpy
+from character_pipeline import build_character, animate_character
 
 
 def safe_output_dir(raw):
@@ -176,6 +177,16 @@ def run(request):
     out_dir = safe_output_dir(request["output_dir"])
     scene = setup_scene(out_dir)
     made = []
+    character_report = None
+    character_spec = request.get("character")
+    if character_spec:
+        armature, character_parts = build_character(character_spec)
+        made.extend(character_parts)
+        anim = request.get("character_animation", {})
+        action_name = animate_character(armature, anim) if anim.get("enabled", False) else None
+        character_report = {"armature": armature.name, "parts": character_parts, "action": action_name,
+                            "bone_count": len(armature.data.bones),
+                            "weighted_parts": sum(1 for n in character_parts if bpy.data.objects[n].parent == armature)}
     for spec in request.get("objects", []):
         obj = create_primitive(spec)
         if "material" in spec:
@@ -205,7 +216,7 @@ def run(request):
     exports = export_scene(request, out_dir)
     report = {
         "status": "completed", "engine": "BlenderDA",
-        "project_name": request["project_name"], "objects": made,
+        "project_name": request["project_name"], "objects": made, "character": character_report,
         "blend": str(blend_path), "preview": preview_path, "exports": exports,
         "checks": {
             "objects_created": len(made),
