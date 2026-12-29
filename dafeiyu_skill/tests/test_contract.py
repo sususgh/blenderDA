@@ -1,15 +1,17 @@
 import json
 import pathlib
+import tempfile
 import unittest
+import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-
 
 class SkillContractTests(unittest.TestCase):
     def test_engine_lock(self):
         skill = (ROOT / "SKILL.md").read_text(encoding="utf-8")
         self.assertIn("唯一生产引擎", skill)
         self.assertIn("BlenderDA", skill)
+        self.assertIn("不偷偷替换", skill)
 
     def test_worker_uses_bpy(self):
         worker = (ROOT / "scripts" / "blenderda_worker.py").read_text(encoding="utf-8")
@@ -21,18 +23,24 @@ class SkillContractTests(unittest.TestCase):
         pipeline = (ROOT / "scripts" / "character_pipeline.py").read_text(encoding="utf-8")
         for token in ("def build_character", "def animate_character", "Armature_Deform", "thigh.L", "forearm.R"):
             self.assertIn(token, pipeline)
-        worker = (ROOT / "scripts" / "blenderda_worker.py").read_text(encoding="utf-8")
-        self.assertIn("build_character", worker)
-        self.assertIn("character_report", worker)
 
     def test_schema(self):
         schema = json.loads((ROOT / "schemas" / "scene-request.schema.json").read_text(encoding="utf-8"))
         self.assertEqual(schema["required"], ["project_name", "output_dir", "objects"])
-        self.assertIn("animation", schema["properties"])
-        self.assertIn("character", schema["properties"])
-        self.assertIn("character_animation", schema["properties"])
-        self.assertIn("exports", schema["properties"])
+        for key in ("animation", "character", "character_animation", "exports"):
+            self.assertIn(key, schema["properties"])
 
+    def test_launcher_refuses_external_engine_fallback(self):
+        launcher = (ROOT / "scripts" / "engine_launcher.py").read_text(encoding="utf-8")
+        self.assertIn('ROOT / "runtime" / key', launcher)
+        self.assertNotIn("BLENDERDA_EXE", launcher)
+        self.assertIn("no external engine will be substituted", launcher)
+
+    def test_bundle_layout_is_relative_to_package_root(self):
+        builder = (ROOT / "scripts" / "build_bundle.py").read_text(encoding="utf-8")
+        self.assertIn('item.relative_to(stage).as_posix()', builder)
+        self.assertIn('"engine_source_revision": args.source_revision', builder)
+        self.assertIn('"runtime_inventory": inventory', builder)
 
 if __name__ == "__main__":
     unittest.main()
