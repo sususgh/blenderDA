@@ -1,0 +1,18 @@
+{
+  "package": "dafeiyu-blenderda-3d-skill",
+  "version": "0.2.0-dev",
+  "engine_source": "https://github.com/sususgh/blenderDA",
+  "engine_policy": "Only BlenderDA builds from this repository are allowed.",
+  "distribution": "Build one self-contained bundle per supported operating system and architecture.",
+  "supported_platforms": [
+    "windows-x64",
+    "windows-arm64",
+    "linux-x64",
+    "linux-arm64",
+    "macos-arm64"
+  ],
+  "runtime_path": "runtime/<platform>/",
+  "launcher": "scripts/engine_launcher.py",
+  "worker": "scripts/blenderda_worker.py",
+  "note": "The source repository does not itself contain compiled runtime binaries. Run build_bundle.py with a completed BlenderDA build to produce a bundle that physically includes the engine."
+}
