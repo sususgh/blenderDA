@@ -17,6 +17,14 @@ class SkillContractTests(unittest.TestCase):
         self.assertIn("bpy.ops.wm.save_as_mainfile", worker)
         self.assertIn("bpy.ops.render.render", worker)
 
+    def test_character_pipeline_contract(self):
+        pipeline = (ROOT / "scripts" / "character_pipeline.py").read_text(encoding="utf-8")
+        for token in ("def build_character", "def animate_character", "Armature_Deform", "thigh.L", "forearm.R"):
+            self.assertIn(token, pipeline)
+        worker = (ROOT / "scripts" / "blenderda_worker.py").read_text(encoding="utf-8")
+        self.assertIn("build_character", worker)
+        self.assertIn("character_report", worker)
+
     def test_schema(self):
         schema = json.loads((ROOT / "schemas" / "scene-request.schema.json").read_text(encoding="utf-8"))
         self.assertEqual(schema["required"], ["project_name", "output_dir", "objects"])
