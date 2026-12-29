@@ -381,14 +381,14 @@ def _pump_jobs():
 
 
 class _Handler(BaseHTTPRequestHandler):
-    server_version = "DSHBlenderBridge/0.2"
+    server_version = "DSHBlenderBridge/0.3"
 
     def log_message(self, fmt, *args):
         return
 
     def do_GET(self):
         if self.path == "/health":
-            _json_response(self, 200, {"ok": True, "service": "dsh-blender-bridge", "version": "0.2.0"})
+            _json_response(self, 200, {"ok": True, "service": "dsh-blender-bridge", "version": "0.3.0"})
         elif self.path == "/tools":
             _json_response(self, 200, {"ok": True, "actions": [
                 "inspect_scene", "create_mesh", "create_cube", "create_uv_sphere", "create_cylinder", "create_plane", "create_cone", "create_torus", "create_monkey",
