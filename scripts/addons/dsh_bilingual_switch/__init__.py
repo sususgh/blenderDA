@@ -14,7 +14,13 @@ bl_info = {
 import bpy
 
 LANG_ENGLISH = "en_US"
-LANG_SIMPLIFIED_CHINESE = "zh_CN"
+# Blender's current API uses zh_HANS; older releases may expose zh_CN.
+LANG_SIMPLIFIED_CHINESE_IDS = ("zh_HANS", "zh_CN")
+
+
+def _simplified_chinese_id(view):
+    available = {item.identifier for item in view.bl_rna.properties["language"].enum_items}
+    return next((code for code in LANG_SIMPLIFIED_CHINESE_IDS if code in available), None)
 
 
 def _set_language(context, language):
@@ -38,12 +44,13 @@ class DSH_OT_toggle_bilingual_ui(bpy.types.Operator):
     bl_options = {"REGISTER"}
 
     def execute(self, context):
-        current = context.preferences.view.language
-        target = (
-            LANG_ENGLISH
-            if current == LANG_SIMPLIFIED_CHINESE
-            else LANG_SIMPLIFIED_CHINESE
-        )
+        view = context.preferences.view
+        chinese_id = _simplified_chinese_id(view)
+        if chinese_id is None:
+            self.report({"ERROR"}, "This Blender build does not provide Simplified Chinese (zh_HANS/zh_CN).")
+            return {"CANCELLED"}
+        current = view.language
+        target = LANG_ENGLISH if current == chinese_id else chinese_id
         try:
             _set_language(context, target)
         except Exception as exc:
@@ -57,8 +64,10 @@ class DSH_OT_toggle_bilingual_ui(bpy.types.Operator):
 
 def draw_language_button(self, context):
     layout = self.layout
-    current = context.preferences.view.language
-    label = "切换到 English" if current == LANG_SIMPLIFIED_CHINESE else "切换到简体中文"
+    view = context.preferences.view
+    chinese_id = _simplified_chinese_id(view)
+    current = view.language
+    label = "切换到 English" if chinese_id and current == chinese_id else "切换到简体中文"
     layout.operator(
         DSH_OT_toggle_bilingual_ui.bl_idname,
         text=label,
@@ -73,8 +82,8 @@ class DSH_PT_bilingual_ui_preferences(bpy.types.AddonPreferences):
         layout = self.layout
         layout.label(text="界面语言 / Interface language")
         layout.operator(DSH_OT_toggle_bilingual_ui.bl_idname, text="中文 / English", icon="WORLD")
-        layout.label(text="中文显示依赖 Blender 构建中包含 zh_CN 翻译资源。")
-        layout.label(text="Chinese UI requires zh_CN translation data in the Blender build.")
+        layout.label(text="中文显示依赖 Blender 构建中包含 zh_HANS/zh_CN 翻译资源。")
+        layout.label(text="Chinese UI requires zh_HANS/zh_CN translation data in the Blender build.")
 
 
 classes = (
