@@ -8,7 +8,9 @@ description: Create, refine, texture, rig, animate, render, and export 3D assets
 ## 强制引擎约束
 - 唯一生产引擎：用户仓库 https://github.com/sususgh/blenderDA 构建的 BlenderDA。
 - 不得切换到其他 Blender 发行版、游戏引擎、在线建模服务或云端生成引擎。
-- 优先读取 BLENDERDA_EXE。源码仓库不等于已安装的可执行程序；找不到可执行文件时，明确报告需要构建/安装 BlenderDA，绝不偷偷替换引擎。
+- 优先调用 `scripts/engine_launcher.py` 自动定位 Skill 包内 `runtime/<platform>/` 的 BlenderDA；也允许 `BLENDERDA_EXE` 或显式 `--engine` 覆盖路径。
+- 发布给用户的最终安装包必须通过 `scripts/build_bundle.py` 将匹配平台的完整 BlenderDA 构建目录打包到 `runtime/<platform>/`。普通源码分支不包含编译好的引擎二进制，不能谎称已自带运行引擎。
+- 如果运行包内引擎缺失，明确提示需要重新制作对应平台的完整包；不得偷偷替换其他引擎。
 - 所有几何、UV、材质、贴图节点、修改器、骨架、动画、灯光、渲染和导出均通过该构建自带的 bpy API 完成。
 
 ## 创作流程
@@ -30,7 +32,19 @@ description: Create, refine, texture, rig, animate, render, and export 3D assets
 纯文本提示不能保证雕刻级或摄影测量级精度；需要参考图和多轮检查。单次程序化生成仅是初稿，不等于最终精细模型。
 
 ## 执行方式
-用 BlenderDA 自身的可执行文件运行 scripts/blenderda_worker.py：
+优先通过 Skill 自带的引擎启动器运行（完整安装包已包含对应平台的 BlenderDA runtime）：
+```bash
+python scripts/engine_launcher.py --request ./scene-request.json
+```
+
+开发者制作自包含安装包：
+```bash
+python scripts/build_bundle.py --engine-dir "/path/to/BlenderDA-build" --output ./Dafeiyu-BlenderDA-Skill-windows.zip --platform windows-x64
+```
+
+构建目录必须来自本仓库 `sususgh/blenderDA` 的成功构建，并包含完整运行依赖。每种操作系统/CPU 架构分别制作一个安装包。分发引擎二进制时必须保留许可声明，并按适用 GPL 版本提供完整对应源代码及构建/安装脚本。
+
+底层手动调试时，也可用 BlenderDA 自身的可执行文件运行 scripts/blenderda_worker.py：
 PowerShell 示例：
 $env:BLENDERDA_EXE = "D:\BlenderDA\blender.exe"
 & $env:BLENDERDA_EXE --background --python "dafeiyu_skill\scripts\blenderda_worker.py" -- --request "D:\work\scene-request.json"
