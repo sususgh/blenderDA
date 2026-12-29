@@ -237,6 +237,97 @@
           "STL"
         ]
       }
+    },
+    "character": {
+      "type": "object",
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "height": {
+          "type": "number",
+          "minimum": 1.2,
+          "maximum": 2.4,
+          "default": 1.8
+        },
+        "skin_color": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "clothing_color": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "hair_color": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "shoe_color": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "minItems": 3,
+          "maxItems": 3
+        }
+      }
+    },
+    "character_animation": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "action": {
+          "enum": [
+            "idle",
+            "walk",
+            "run",
+            "wave"
+          ],
+          "default": "idle"
+        },
+        "frame_start": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 1
+        },
+        "frame_end": {
+          "type": "integer",
+          "minimum": 2,
+          "default": 48
+        },
+        "fps": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 240,
+          "default": 24
+        }
+      }
     }
   },
   "additionalProperties": false
