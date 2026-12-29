@@ -8,7 +8,7 @@ description: Create, refine, texture, rig, animate, render, and export 3D assets
 ## 强制引擎约束
 - 唯一生产引擎：用户仓库 https://github.com/sususgh/blenderDA 构建的 BlenderDA。
 - 不得切换到其他 Blender 发行版、游戏引擎、在线建模服务或云端生成引擎。
-- 优先调用 `scripts/engine_launcher.py` 自动定位 Skill 包内 `runtime/<platform>/` 的 BlenderDA；也允许 `BLENDERDA_EXE` 或显式 `--engine` 覆盖路径。
+- 只调用 `scripts/engine_launcher.py` 自动定位 Skill 包内 `runtime/<platform>/` 的 BlenderDA。最终用户包不要求填写引擎路径，也不回退到系统已安装的软件。
 - 发布给用户的最终安装包必须通过 `scripts/build_bundle.py` 将匹配平台的完整 BlenderDA 构建目录打包到 `runtime/<platform>/`。普通源码分支不包含编译好的引擎二进制，不能谎称已自带运行引擎。
 - 如果运行包内引擎缺失，明确提示需要重新制作对应平台的完整包；不得偷偷替换其他引擎。
 - 所有几何、UV、材质、贴图节点、修改器、骨架、动画、灯光、渲染和导出均通过该构建自带的 bpy API 完成。
@@ -39,10 +39,10 @@ python scripts/engine_launcher.py --request ./scene-request.json
 
 开发者制作自包含安装包：
 ```bash
-python scripts/build_bundle.py --engine-dir "/path/to/BlenderDA-build" --output ./Dafeiyu-BlenderDA-Skill-windows.zip --platform windows-x64
+python scripts/build_bundle.py --engine-dir "/path/to/BlenderDA-build" --output ./Dafeiyu-BlenderDA-Skill-windows.zip --platform windows-x64 --source-revision <full-source-commit-sha>
 ```
 
-构建目录必须来自本仓库 `sususgh/blenderDA` 的成功构建，并包含完整运行依赖。每种操作系统/CPU 架构分别制作一个安装包。分发引擎二进制时必须保留许可声明，并按适用 GPL 版本提供完整对应源代码及构建/安装脚本。
+构建目录必须来自本仓库 `sususgh/blenderDA` 的成功构建，并包含完整运行依赖。每种操作系统/CPU 架构分别制作一个安装包。打包器会生成运行文件 SHA-256 清单。分发引擎二进制时必须保留许可声明，并按适用 GPL 版本提供完整对应源代码及构建/安装脚本。当前仓库的许可证标识存在冲突，核查完成前不得发布二进制安装包。
 
 底层手动调试时，也可用 BlenderDA 自身的可执行文件运行 scripts/blenderda_worker.py：
 PowerShell 示例：
