@@ -37,6 +37,13 @@ $env:BLENDERDA_EXE = "D:\BlenderDA\blender.exe"
 
 请求格式见 schemas/scene-request.schema.json。Worker 在 BlenderDA 进程内运行，只使用 bpy 和 Python 标准库。
 
+## 人物建模与自动骨骼（第一阶段实现）
+- `character` 请求创建可编辑的人体灰模部件（头、躯干、四肢、手、鞋、基础面部标记），支持身高和基础配色。
+- 自动创建 root/pelvis/spine/chest/neck/head、左右锁骨、上臂、前臂、手、大腿、小腿、脚等骨骼。
+- 身体部件通过确定性顶点组绑定到对应骨骼，并添加 Armature 修改器；这是可控的分部件初始蒙皮，不是自动热权重解算或连续皮肤拓扑。
+- `character_animation` 支持 idle/walk/run/wave 程序化基础动作。动作需预览、调节和润色，不能宣称影视级动作质量。
+- 当前生成器是比例化人体灰模与骨架原型，不是照片级人物、完整手指拓扑、服装缝制系统或最终生产角色资产。后续需增加连续拓扑、手掌/手指、面部表情、服装层、权重平滑及变形验收。
+
 ## DSH 集成
 由 DSH Skill 运行时通过已授权的本地计算机执行能力启动配置好的 BlenderDA；传入结构化 JSON 任务，并将 .blend、预览、导出路径和验收状态返回对话。不得虚构独立 AI API 或平行引擎。默认创建新项目目录，不覆盖已有文件。
 
