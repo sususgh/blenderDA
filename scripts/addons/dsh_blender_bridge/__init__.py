@@ -390,7 +390,7 @@ class _Handler(BaseHTTPRequestHandler):
             _json_response(self, 200, {"ok": True, "actions": [
                 "inspect_scene", "create_mesh", "create_cube", "create_uv_sphere", "create_cylinder", "create_plane", "create_cone", "create_torus", "create_monkey",
                 "select_object", "add_modifier", "apply_modifier", "shade_smooth", "set_pbr_material", "uv_smart_project", "create_basic_rig", "insert_pose_keyframe",
-                "set_active_material_color", "set_active_transform", "rename_active", "insert_transform_keyframe",
+                "set_active_material_color", "set_active_transform", "rename_active", "uv_smart_project", "create_basic_rig", "insert_pose_keyframe", "insert_transform_keyframe",
                 "set_frame_range", "render_still", "save_blend"
             ]})
         else:
