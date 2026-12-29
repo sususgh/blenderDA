@@ -1,49 +1,117 @@
 #!/usr/bin/env python3
-"""Assemble a self-contained Skill bundle with a user-built BlenderDA runtime."""
-import argparse, json, platform, shutil, zipfile
+"""Build a clean, self-contained Dafeiyu Skill ZIP with BlenderDA runtime."""
+import argparse
+import hashlib
+import json
+import platform
+import shutil
+import tempfile
+import zipfile
 from pathlib import Path
 
-def key():
-    s=platform.system().lower(); m=platform.machine().lower()
-    if s=="windows": return "windows-x64" if m in ("amd64","x86_64") else "windows-arm64"
-    if s=="darwin": return "macos-arm64" if m in ("arm64","aarch64") else "macos-x64"
-    if s=="linux": return "linux-arm64" if m in ("arm64","aarch64") else "linux-x64"
-    raise RuntimeError("Unsupported host OS: "+s)
+PLATFORMS = {
+    "windows-x64": ("blender.exe",),
+    "windows-arm64": ("blender.exe",),
+    "linux-x64": ("blender",),
+    "linux-arm64": ("blender",),
+    "macos-x64": ("blender",),
+    "macos-arm64": ("blender",),
+}
+def host_platform():
+    system = platform.system().lower()
+    machine = platform.machine().lower()
+    table = {
+        ("windows", "amd64"): "windows-x64", ("windows", "x86_64"): "windows-x64",
+        ("windows", "arm64"): "windows-arm64", ("windows", "aarch64"): "windows-arm64",
+        ("linux", "x86_64"): "linux-x64", ("linux", "amd64"): "linux-x64",
+        ("linux", "aarch64"): "linux-arm64", ("linux", "arm64"): "linux-arm64",
+        ("darwin", "x86_64"): "macos-x64", ("darwin", "arm64"): "macos-arm64",
+        ("darwin", "aarch64"): "macos-arm64",
+    }
+    try:
+        return table[(system, machine)]
+    except KeyError:
+        raise RuntimeError("Unsupported build host: %s/%s" % (system, machine))
+
+def sha256(path):
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 def main():
-    p=argparse.ArgumentParser(description="Package Dafeiyu Skill and BlenderDA runtime")
-    p.add_argument("--engine-dir",required=True,help="Directory containing the built BlenderDA executable and its runtime files")
-    p.add_argument("--output",required=True,help="Output .zip file")
-    p.add_argument("--platform",default=key(),help="Target runtime folder, e.g. windows-x64")
-    a=p.parse_args()
-    repo=Path(__file__).resolve().parents[2]
-    skill=repo/"dafeiyu_skill"
-    engine=Path(a.engine_dir).expanduser().resolve()
-    exe_names=("blender.exe","blender")
-    if not any((engine/n).is_file() for n in exe_names):
-        raise SystemExit("Engine directory must contain blender.exe (Windows) or blender executable.")
-    out=Path(a.output).expanduser().resolve()
-    stage=out.parent/(out.stem+"_staging")
-    if stage.exists(): shutil.rmtree(stage)
-    shutil.copytree(skill,stage,ignore=shutil.ignore_patterns("__pycache__","*.pyc","tests"))
-    runtime=stage/"runtime"/a.platform
-    shutil.copytree(engine,runtime)
-    manifest={
-      "package":"dafeiyu-blenderda-3d-skill",
-      "engine":"BlenderDA built from sususgh/blenderDA",
-      "engine_platform":a.platform,
-      "engine_included":True,
-      "launcher":"scripts/engine_launcher.py",
-      "worker":"scripts/blenderda_worker.py",
-      "license_notice":"See THIRD_PARTY_NOTICES.md; include the corresponding BlenderDA source and build scripts when redistributing binaries."
-    }
-    (stage/"bundle-manifest.json").write_text(json.dumps(manifest,ensure_ascii=False,indent=2),encoding="utf-8")
-    notices="""BlenderDA is built from the Blender source tree in https://github.com/sususgh/blenderDA.\nThe upstream repository states GNU GPL licensing; verify the exact license for the selected revision and every bundled third-party component before redistribution.\nWhen distributing a binary bundle, provide the complete corresponding source and installation/build scripts as required by the applicable GPL version. Preserve upstream copyright and license notices.\n"""
-    (stage/"THIRD_PARTY_NOTICES.md").write_text(notices,encoding="utf-8")
-    out.parent.mkdir(parents=True,exist_ok=True)
-    with zipfile.ZipFile(out,"w",zipfile.ZIP_DEFLATED,compresslevel=6) as z:
-      for f in stage.rglob("*"):
-        if f.is_file(): z.write(f,f.relative_to(stage.parent))
-    shutil.rmtree(stage)
-    print(json.dumps({"bundle":str(out),"platform":a.platform,"engine_included":True},ensure_ascii=False))
-if __name__=="__main__": main()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--engine-dir", required=True,
+                        help="Complete BlenderDA build output directory, including runtime libraries")
+    parser.add_argument("--output", required=True, help="Destination ZIP")
+    parser.add_argument("--platform", default=host_platform(), choices=sorted(PLATFORMS))
+    parser.add_argument("--source-revision", required=True,
+                        help="Exact Git commit SHA of the BlenderDA source used for this binary")
+    parser.add_argument("--source-url", default="https://github.com/sususgh/blenderDA")
+    args = parser.parse_args()
+
+    repo = Path(__file__).resolve().parents[2]
+    skill = repo / "dafeiyu_skill"
+    engine = Path(args.engine_dir).expanduser().resolve()
+    if not engine.is_dir():
+        parser.error("--engine-dir must be an existing directory")
+    executable = next((engine / n for n in PLATFORMS[args.platform]
+                       if (engine / n).is_file()), None)
+    if executable is None:
+        parser.error("No platform executable found in engine directory for " + args.platform)
+    if not (skill / "SKILL.md").is_file() or not (skill / "scripts" / "blenderda_worker.py").is_file():
+        parser.error("Skill source tree is incomplete")
+
+    output = Path(args.output).expanduser().resolve()
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="dafeiyu-bundle-") as temp:
+        stage = Path(temp) / "package"
+        shutil.copytree(skill, stage,
+                        ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "tests", "runtime"))
+        runtime = stage / "runtime" / args.platform
+        shutil.copytree(engine, runtime)
+        bundled_exe = runtime / executable.name
+        inventory = []
+        for item in sorted(runtime.rglob("*")):
+            if item.is_file():
+                inventory.append({"path": item.relative_to(stage).as_posix(),
+                                  "size": item.stat().st_size,
+                                  "sha256": sha256(item)})
+        manifest = {
+            "package": "dafeiyu-blenderda-3d-skill",
+            "version": "0.2.0-dev",
+            "engine": "BlenderDA",
+            "engine_source": args.source_url,
+            "engine_source_revision": args.source_revision,
+            "engine_platform": args.platform,
+            "engine_included": True,
+            "engine_executable": bundled_exe.relative_to(stage).as_posix(),
+            "engine_executable_sha256": sha256(bundled_exe),
+            "runtime_inventory": inventory,
+            "launcher": "scripts/engine_launcher.py",
+            "worker": "scripts/blenderda_worker.py"
+        }
+        (stage / "bundle-manifest.json").write_text(
+            json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        notices = (
+            "BlenderDA source: %s\nSource revision: %s\n\n"
+            "This package includes a BlenderDA executable and runtime files. "
+            "Before redistribution, verify the exact license and notices for this source "
+            "revision and every bundled third-party component. Include the complete "
+            "corresponding source and required build/install scripts under the applicable "
+            "license terms. The repository currently contains inconsistent license indicators; "
+            "do not publish a binary release until that discrepancy is resolved.\n"
+        ) % (args.source_url, args.source_revision)
+        (stage / "THIRD_PARTY_NOTICES.md").write_text(notices, encoding="utf-8")
+        with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
+            for item in sorted(stage.rglob("*")):
+                if item.is_file():
+                    archive.write(item, item.relative_to(stage).as_posix())
+    print(json.dumps({"bundle": str(output), "platform": args.platform,
+                      "engine_included": True, "engine_files": len(inventory),
+                      "engine_sha256": manifest["engine_executable_sha256"]},
+                     ensure_ascii=False))
+
+if __name__ == "__main__":
+    main()
