@@ -41,3 +41,11 @@ The bridge now also supports:
 - Transform keyframes, frame-range configuration and still rendering.
 
 The bridge remains loopback-only and authenticated. Modifier application changes mesh data; render and save operations write to disk. Advanced sculpting, automatic retopology, UV generation, character rigging and complex animation are not yet included.
+
+
+Additional 0.2.1 development actions:
+- Smart UV Project unwrap for the active mesh.
+- Basic armature generation from explicit bone definitions, with optional parent relationships and an attempt at Blender automatic weights.
+- Named pose-bone transform keyframes.
+
+The basic rig builder is not a guaranteed production auto-rigger. Automatic weights may fail on difficult topology; inspect the armature, weights and deformations manually before delivery.
