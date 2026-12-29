@@ -89,7 +89,7 @@ def main():
             "engine_executable": bundled_exe.relative_to(stage).as_posix(),
             "engine_executable_sha256": sha256(bundled_exe),
             "runtime_inventory": inventory,
-            "launcher": "scripts/engine_launcher.py",
+            "launcher": "scripts/engine_launcher.ps1" if args.platform.startswith("windows-") else "scripts/engine_launcher.py",
             "worker": "scripts/blenderda_worker.py"
         }
         (stage / "bundle-manifest.json").write_text(
