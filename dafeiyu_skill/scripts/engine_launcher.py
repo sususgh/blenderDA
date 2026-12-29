@@ -1,44 +1,62 @@
 #!/usr/bin/env python3
-"""Locate the bundled BlenderDA runtime and launch the Dafeiyu worker."""
-import argparse, json, os, platform, subprocess, sys
+"""Launch only the BlenderDA runtime bundled with this Skill."""
+import argparse
+import json
+import os
+import platform
+import subprocess
 from pathlib import Path
 
-ROOT=Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[1]
+SUPPORTED = {
+    ("windows", "amd64"): "windows-x64",
+    ("windows", "x86_64"): "windows-x64",
+    ("windows", "arm64"): "windows-arm64",
+    ("windows", "aarch64"): "windows-arm64",
+    ("linux", "x86_64"): "linux-x64",
+    ("linux", "amd64"): "linux-x64",
+    ("linux", "aarch64"): "linux-arm64",
+    ("linux", "arm64"): "linux-arm64",
+    ("darwin", "arm64"): "macos-arm64",
+    ("darwin", "aarch64"): "macos-arm64",
+    ("darwin", "x86_64"): "macos-x64",
+}
 def platform_key():
-    system=platform.system().lower()
-    machine=platform.machine().lower()
-    if system=="windows": return "windows-x64" if machine in ("amd64","x86_64") else "windows-arm64"
-    if system=="darwin": return "macos-arm64" if machine in ("arm64","aarch64") else "macos-x64"
-    if system=="linux": return "linux-arm64" if machine in ("arm64","aarch64") else "linux-x64"
-    raise RuntimeError("Unsupported operating system: "+system)
+    key = SUPPORTED.get((platform.system().lower(), platform.machine().lower()))
+    if not key:
+        raise RuntimeError("Unsupported OS/CPU architecture: %s/%s" %
+                           (platform.system(), platform.machine()))
+    return key
 
-def find_engine(explicit=None):
-    key=platform_key()
-    candidates=[]
-    if explicit: candidates.append(Path(explicit).expanduser())
-    env=os.environ.get("BLENDERDA_EXE")
-    if env: candidates.append(Path(env).expanduser())
-    runtime=ROOT/"runtime"/key
-    names=("blender.exe","blender") if key.startswith("windows") else ("blender","Blender.app/Contents/MacOS/Blender")
-    candidates.extend(runtime/n for n in names)
-    for p in candidates:
-        if p.is_file(): return p.resolve()
+def find_engine():
+    key = platform_key()
+    runtime = ROOT / "runtime" / key
+    names = ("blender.exe",) if key.startswith("windows") else ("blender",)
+    for name in names:
+        candidate = runtime / name
+        if candidate.is_file():
+            return candidate.resolve()
     raise FileNotFoundError(
-      "Bundled BlenderDA runtime missing for "+key+
-      ". Rebuild the self-contained Skill bundle with the matching BlenderDA build."
+        "This Skill package does not contain its BlenderDA engine for %s. "
+        "Install the matching self-contained package; no external engine will be substituted." % key
     )
 
 def main():
-    ap=argparse.ArgumentParser()
-    ap.add_argument("--request",required=True)
-    ap.add_argument("--engine",default=None)
-    ap.add_argument("--background",action="store_true",default=True)
-    args=ap.parse_args()
-    engine=find_engine(args.engine)
-    worker=ROOT/"scripts"/"blenderda_worker.py"
-    request=Path(args.request).expanduser().resolve()
-    if not worker.is_file() or not request.is_file(): raise FileNotFoundError("Worker or request JSON not found")
-    cmd=[str(engine),"--background","--python",str(worker),"--","--request",str(request)]
-    print(json.dumps({"engine":str(engine),"request":str(request),"platform":platform_key()},ensure_ascii=False))
-    return subprocess.call(cmd,cwd=str(ROOT))
-if __name__=="__main__": raise SystemExit(main())
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--request", required=True)
+    args = parser.parse_args()
+    engine = find_engine()
+    worker = ROOT / "scripts" / "blenderda_worker.py"
+    request = Path(args.request).expanduser().resolve()
+    if not worker.is_file():
+        raise FileNotFoundError("Bundled worker script is missing: %s" % worker)
+    if not request.is_file():
+        raise FileNotFoundError("Request JSON does not exist: %s" % request)
+    command = [str(engine), "--background", "--python", str(worker),
+               "--", "--request", str(request)]
+    print(json.dumps({"engine": str(engine), "platform": platform_key(),
+                      "request": str(request)}, ensure_ascii=False))
+    return subprocess.call(command, cwd=str(ROOT))
+
+if __name__ == "__main__":
+    raise SystemExit(main())
