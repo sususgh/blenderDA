@@ -60,7 +60,7 @@ def build_character(spec):
     shoe=_mat(name+"_Shoes",spec.get("shoe_color",[.06,.06,.07]))
     parts=[]
     def add(part,loc,scale,mat,bone):
-      obj=_ellipsoid(name+"_"+part,tuple(v*k for v in loc),tuple(v*k for v in scale),mat)
+      obj=_ellipsoid(name+"_"+part,loc,scale,mat)
       parts.append((obj,bone))
     add("Pelvis",(0,0,.99),(.20,.13,.18),cloth,"pelvis")
     add("Torso",(0,0,1.48),(.27,.145,.42),cloth,"spine")
