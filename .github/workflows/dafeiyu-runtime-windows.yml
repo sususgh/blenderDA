@@ -4,7 +4,8 @@ on:
   push:
     paths:
       - ".github/workflows/dafeiyu-runtime-windows.yml"
-      - "dafeiyu_skill/scripts/**"\n      - "dafeiyu_skill/schemas/**"
+      - "dafeiyu_skill/scripts/**"
+      - "dafeiyu_skill/schemas/**"
       - "CMakeLists.txt"
       - "GNUmakefile"
       - "build_files/windows/**"
@@ -12,6 +13,10 @@ on:
       - "source/**"
       - "intern/**"
       - "extern/**"
+
+concurrency:
+  group: dafeiyu-windows-runtime-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -44,7 +49,12 @@ jobs:
           lfs: true
           fetch-depth: 0
 
-      - name: Set up Python for Skill packaging\n        uses: actions/setup-python@v5\n        with:\n          python-version: "3.11"\n\n      - name: Build BlenderDA release runtime
+      - name: Set up Python for Skill packaging
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Build BlenderDA release runtime
         shell: cmd
         run: |
           call make.bat full 2022 x64 builddir %GITHUB_WORKSPACE%\build_dafeiyu
