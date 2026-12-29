@@ -10,7 +10,7 @@ class SkillContractTests(unittest.TestCase):
         skill = (ROOT / "SKILL.md").read_text(encoding="utf-8")
         self.assertIn("唯一生产引擎", skill)
         self.assertIn("BlenderDA", skill)
-        self.assertIn("不得偷偷替换", skill)
+        self.assertIn("不偷偷替换", skill)
 
     def test_worker_uses_bpy(self):
         worker = (ROOT / "scripts" / "blenderda_worker.py").read_text(encoding="utf-8")
