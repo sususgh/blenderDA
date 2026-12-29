@@ -14,8 +14,8 @@ PLATFORMS = {
     "windows-arm64": ("blender.exe",),
     "linux-x64": ("blender",),
     "linux-arm64": ("blender",),
-    "macos-x64": ("blender",),
-    "macos-arm64": ("blender",),
+    "macos-x64": ("Blender.app/Contents/MacOS/Blender", "blender"),
+    "macos-arm64": ("Blender.app/Contents/MacOS/Blender", "blender"),
 }
 def host_platform():
     system = platform.system().lower()
