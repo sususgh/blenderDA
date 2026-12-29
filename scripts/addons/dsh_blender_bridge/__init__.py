@@ -8,7 +8,7 @@ all bpy access happens on Blender's main thread via a timer.
 bl_info = {
     "name": "DSH Blender Control Bridge",
     "author": "DSH contributors",
-    "version": (0, 2, 0),
+    "version": (0, 2, 1),
     "blender": (3, 6, 0),
     "location": "Edit > Preferences > Add-ons > DSH Blender Control Bridge",
     "description": "Secure local control API for the BigFish DSH modeling assistant",
@@ -89,6 +89,35 @@ def _dispatch(action, params):
         return {"created": obj.name, "type": obj.type, "dimensions": [round(float(v), 5) for v in obj.dimensions]}
 
 
+    if action == "create_mesh":
+        vertices = params.get("vertices")
+        faces = params.get("faces")
+        if not isinstance(vertices, list) or not isinstance(faces, list):
+            raise ValueError("vertices and faces must be arrays")
+        if not vertices or len(vertices) > 50000 or len(faces) > 50000:
+            raise ValueError("mesh must contain 1-50000 vertices and at most 50000 faces")
+        clean_vertices = []
+        for vertex in vertices:
+            if not isinstance(vertex, list) or len(vertex) != 3:
+                raise ValueError("each vertex must contain exactly three coordinates")
+            clean_vertices.append(tuple(float(v) for v in vertex))
+        clean_faces = []
+        for face in faces:
+            if not isinstance(face, list) or len(face) < 3 or len(face) > 1000:
+                raise ValueError("each face must contain between 3 and 1000 vertex indices")
+            indices = tuple(int(i) for i in face)
+            if any(i < 0 or i >= len(clean_vertices) for i in indices):
+                raise ValueError("face contains an out-of-range vertex index")
+            clean_faces.append(indices)
+        mesh = bpy.data.meshes.new(str(params.get("name", "DSH_Mesh"))[:120] + "_Mesh")
+        mesh.from_pydata(clean_vertices, [], clean_faces)
+        mesh.update()
+        obj = bpy.data.objects.new(str(params.get("name", "DSH_Mesh"))[:120], mesh)
+        bpy.context.collection.objects.link(obj)
+        bpy.ops.object.select_all(action="DESELECT")
+        obj.select_set(True)
+        bpy.context.view_layer.objects.active = obj
+        return {"created": obj.name, "vertices": len(mesh.vertices), "edges": len(mesh.edges), "polygons": len(mesh.polygons)}
     if action == "select_object":
         name = str(params.get("name", "")).strip()
         obj = bpy.data.objects.get(name)
@@ -268,17 +297,17 @@ def _pump_jobs():
 
 
 class _Handler(BaseHTTPRequestHandler):
-    server_version = "DSHBlenderBridge/0.1"
+    server_version = "DSHBlenderBridge/0.2"
 
     def log_message(self, fmt, *args):
         return
 
     def do_GET(self):
         if self.path == "/health":
-            _json_response(self, 200, {"ok": True, "service": "dsh-blender-bridge", "version": "0.1.0"})
+            _json_response(self, 200, {"ok": True, "service": "dsh-blender-bridge", "version": "0.2.0"})
         elif self.path == "/tools":
             _json_response(self, 200, {"ok": True, "actions": [
-                "inspect_scene", "create_cube", "create_uv_sphere", "create_cylinder", "create_plane", "create_cone", "create_torus", "create_monkey",
+                "inspect_scene", "create_mesh", "create_cube", "create_uv_sphere", "create_cylinder", "create_plane", "create_cone", "create_torus", "create_monkey",
                 "select_object", "add_modifier", "apply_modifier", "shade_smooth", "set_pbr_material",
                 "set_active_material_color", "set_active_transform", "rename_active", "insert_transform_keyframe",
                 "set_frame_range", "render_still", "save_blend"
