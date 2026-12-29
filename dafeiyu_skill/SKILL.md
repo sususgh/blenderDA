@@ -31,7 +31,7 @@ description: Create, refine, texture, rig, animate, render, and export 3D assets
 - High detail：Production 加次级/微观细节、表面变化、变形测试、动画润色和高质量渲染。
 纯文本提示不能保证雕刻级或摄影测量级精度；需要参考图和多轮检查。单次程序化生成仅是初稿，不等于最终精细模型。
 
-## 执行方式\n最终用户包通过 `.github/workflows/dafeiyu-runtime-windows.yml` 从本仓库源码构建 Windows x64 引擎，运行引擎与人物骨架 smoke test，再上传自包含 ZIP。只有该工作流成功并产出 Artifact 后，才可称为 Windows x64 一体化安装包。
+## 执行方式\n最终 Windows 用户包通过 `.github/workflows/dafeiyu-runtime-windows.yml` 从本仓库源码构建 Windows x64 引擎，运行引擎与人物骨架 smoke test，再上传自包含 ZIP。Windows 端由 PowerShell 启动器直接调用包内引擎，不要求用户安装 Python。只有该工作流成功并产出 Artifact 后，才可称为 Windows x64 一体化安装包。
 优先通过 Skill 自带的引擎启动器运行（完整安装包已包含对应平台的 BlenderDA runtime）：
 ```bash
 python scripts/engine_launcher.py --request ./scene-request.json
