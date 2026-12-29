@@ -64,13 +64,9 @@ class DSH_OT_toggle_bilingual_ui(bpy.types.Operator):
 
 def draw_language_button(self, context):
     layout = self.layout
-    view = context.preferences.view
-    chinese_id = _simplified_chinese_id(view)
-    current = view.language
-    label = "切换到 English" if chinese_id and current == chinese_id else "切换到简体中文"
     layout.operator(
         DSH_OT_toggle_bilingual_ui.bl_idname,
-        text=label,
+        text="中文 / English",
         icon="WORLD",
     )
 
