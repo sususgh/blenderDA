@@ -13,6 +13,24 @@
 ## 引擎约束
 唯一生产引擎为 BlenderDA。不会自动改用其他软件或在线生成引擎。仓库是 Blender 源码镜像；源码仓库不等于已安装的可执行程序。必须先构建/安装该仓库产出的 BlenderDA，并配置 BLENDERDA_EXE。
 
+## 人物与动画模块（第一阶段）
+- `character` 请求创建可编辑的人体部件灰模、基础面部标记和人体骨架。
+- 人体部件通过对应骨骼顶点组与 Armature 修改器绑定，可在 BlenderDA 中进入 Pose Mode 检查。
+- `character_animation` 支持 `idle`、`walk`、`run`、`wave` 四种程序化基础动作。
+- 示例请求：
+```json
+{
+  "project_name": "humanoid_test",
+  "output_dir": "D:/DafeiyuOutput/humanoid_test",
+  "character": {"name": "Hero", "height": 1.8},
+  "character_animation": {"enabled": true, "action": "walk", "frame_start": 1, "frame_end": 48, "fps": 24},
+  "objects": [],
+  "render": {"enabled": true}
+}
+```
+
+**能力边界：** 这是程序化人体灰模、分部件骨架绑定和基础动作原型；不是照片转高精度角色、连续皮肤拓扑、自动热权重或影视级动作系统。后续仍需连续拓扑/雕刻、手指与面部细节、服装层、权重平滑、动作润色及真实 BlenderDA 环境验收。
+
 ## 目录
 - SKILL.md：技能说明与工作流程。
 - scripts/blenderda_worker.py：在 BlenderDA 内执行 JSON 场景任务。
