@@ -52,7 +52,7 @@ def _clean_topology(bpy, params):
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.mesh.select_all(action="SELECT")
     distance = max(0.0, min(float(params.get("merge_distance", 0.0001)), 0.1))
-    bpy.ops.mesh.remove_doubles(threshold=distance)
+    bpy.ops.mesh.merge_by_distance(distance=distance)
     bpy.ops.mesh.dissolve_degenerate(threshold=max(distance, 1e-8))
     if bool(params.get("recalculate_normals", True)):
         bpy.ops.mesh.normals_make_consistent(inside=False)
@@ -131,24 +131,30 @@ def _generate_action(bpy, params):
     if not bones:
         raise ValueError("Armature has no pose bones")
     # Deterministic starter motion. Bone-specific production choreography is authored by the AI/user.
-    for i, frame in enumerate((start, start + frames // 2, end)):
+    keyframes = [
+        (start, 0.0),
+        (start + frames // 4, 1.0),
+        (start + frames // 2, 0.0),
+        (start + (3 * frames) // 4, -1.0),
+        (end, 0.0),
+    ]
+    for frame, phase_value in keyframes:
         bpy.context.scene.frame_set(frame)
-        phase = (i / 2.0) * math.tau
         for bone in bones:
             bone.rotation_mode = "XYZ"
             if template == "idle":
-                bone.rotation_euler[2] = 0.025 * math.sin(phase)
+                bone.rotation_euler[2] = 0.025 * phase_value
             elif template == "wave":
                 if any(k in bone.name.lower() for k in ("arm", "hand", "wrist")):
-                    bone.rotation_euler[1] = 0.65 * math.sin(phase)
-                    bone.rotation_euler[2] = 0.2 * math.sin(phase * 2.0)
+                    bone.rotation_euler[1] = 0.65 * phase_value
+                    bone.rotation_euler[2] = 0.2 * phase_value
             elif template == "walk":
                 if any(k in bone.name.lower() for k in ("leg", "thigh", "shin", "foot")):
-                    sign = -1.0 if i % 2 else 1.0
-                    bone.rotation_euler[0] = sign * 0.45 * math.sin(phase)
+                    sign = -1.0 if ".r" in bone.name.lower() or bone.name.lower().endswith("_r") else 1.0
+                    bone.rotation_euler[0] = sign * 0.45 * phase_value
                 if any(k in bone.name.lower() for k in ("arm", "hand")):
-                    sign = 1.0 if i % 2 else -1.0
-                    bone.rotation_euler[0] = sign * 0.25 * math.sin(phase)
+                    sign = 1.0 if ".r" in bone.name.lower() or bone.name.lower().endswith("_r") else -1.0
+                    bone.rotation_euler[0] = sign * 0.25 * phase_value
             bone.keyframe_insert(data_path="rotation_euler", frame=frame, group=bone.name)
     scene = bpy.context.scene
     scene.frame_start = start
@@ -253,10 +259,8 @@ def _bake_texture(bpy, params):
     nodes.active = image_node
     scene = bpy.context.scene
     old_engine = scene.render.engine
-    old_bake = scene.cycles.bake_type if hasattr(scene, "cycles") else None
     try:
         scene.render.engine = "CYCLES"
-        scene.cycles.bake_type = bake_type
         scene.render.bake.use_clear = True
         bpy.ops.object.select_all(action="DESELECT")
         obj.select_set(True)
@@ -267,8 +271,6 @@ def _bake_texture(bpy, params):
         image.save()
     finally:
         scene.render.engine = old_engine
-        if old_bake is not None and hasattr(scene, "cycles"):
-            scene.cycles.bake_type = old_bake
     return {"object": obj.name, "material": mat.name, "bake_type": bake_type,
             "resolution": resolution, "saved": image.filepath_raw,
             "note": "Bake completed if Blender reported success; verify the saved image and bake settings."}
