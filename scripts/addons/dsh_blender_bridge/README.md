@@ -60,3 +60,19 @@ blender --background --python tests/blender_bridge_smoke_test.py
 ```
 
 The test creates a temporary cube, assigns a PBR material, generates a UV layer, adds a bevel modifier, inserts a transform keyframe, inspects the scene, and saves a temporary `.blend` file. A successful run prints `DSH Blender bridge smoke test: PASS`. This test still needs to be run against the user's actual Blender build.
+
+
+## Advanced workflows 0.3.0
+
+See [ADVANCED_WORKFLOWS.md](ADVANCED_WORKFLOWS.md) for the new allowlisted operations:
+
+- Sculpt preparation: voxel remesh, smoothing, merge-by-distance, degenerate cleanup, normal recalculation and Multiresolution levels.
+- Character pipeline: skin-weight diagnostics, normalization/influence limiting, starter idle/wave/walk actions and frame preview.
+- Materials: procedural Noise/Voronoi/Wave PBR nodes, UV island packing, and Cycles PNG baking for Diffuse, Normal, AO or Emit.
+
+These are Blender-executed deterministic workflows. They do not claim neural semantic sculpting of faces/hair/clothing, automatic production retopology, missing-weight inference, motion-capture quality animation, or AI image texture generation. Run both smoke tests in the target Blender version before treating the release as verified.
+
+```powershell
+blender --background --python tests/blender_bridge_smoke_test.py
+blender --background --python tests/advanced_workflows_smoke_test.py
+```
