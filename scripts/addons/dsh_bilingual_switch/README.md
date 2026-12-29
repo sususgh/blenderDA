@@ -12,7 +12,7 @@ A small Blender add-on that adds a **简体中文 / English** switch to the 3D V
 
 ## Behavior
 
-- Switches Blender's language preference between `zh_CN` and `en_US`.
+- Switches Blender's language preference between `zh_HANS` (or legacy `zh_CN`) and `en_US`.
 - Enables Blender's interface, tooltip, and new-data translations for Simplified Chinese.
 - Disables those translations for English.
 - Saves the user preferences after switching.
