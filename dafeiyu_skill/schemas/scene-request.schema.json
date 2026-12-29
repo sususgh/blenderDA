@@ -1,0 +1,243 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Dafeiyu BlenderDA Scene Request",
+  "type": "object",
+  "required": [
+    "project_name",
+    "output_dir",
+    "objects"
+  ],
+  "properties": {
+    "project_name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "output_dir": {
+      "type": "string",
+      "minLength": 1
+    },
+    "quality": {
+      "enum": [
+        "draft",
+        "production",
+        "high_detail"
+      ],
+      "default": "production"
+    },
+    "render": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "default": true
+        },
+        "resolution_x": {
+          "type": "integer",
+          "minimum": 64,
+          "maximum": 16384,
+          "default": 1920
+        },
+        "resolution_y": {
+          "type": "integer",
+          "minimum": 64,
+          "maximum": 16384,
+          "default": 1080
+        },
+        "samples": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8192,
+          "default": 64
+        },
+        "engine": {
+          "enum": [
+            "BLENDER_EEVEE_NEXT",
+            "CYCLES"
+          ]
+        },
+        "format": {
+          "enum": [
+            "PNG",
+            "JPEG",
+            "OPEN_EXR"
+          ],
+          "default": "PNG"
+        }
+      }
+    },
+    "animation": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "frame_start": {
+          "type": "integer",
+          "default": 1
+        },
+        "frame_end": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 120
+        },
+        "fps": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 240,
+          "default": 24
+        },
+        "keyframes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "frame"
+            ],
+            "properties": {
+              "frame": {
+                "type": "integer"
+              },
+              "location": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "rotation_euler": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "scale": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 3,
+                "maxItems": 3
+              }
+            }
+          }
+        }
+      }
+    },
+    "objects": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "primitive"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "primitive": {
+            "enum": [
+              "CUBE",
+              "UV_SPHERE",
+              "ICO_SPHERE",
+              "CYLINDER",
+              "CONE",
+              "TORUS",
+              "PLANE",
+              "MONKEY"
+            ]
+          },
+          "location": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "rotation_euler": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "scale": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "material": {
+            "type": "object",
+            "properties": {
+              "base_color": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 4,
+                "maxItems": 4
+              },
+              "metallic": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "roughness": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "noise_scale": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            }
+          },
+          "refine": {
+            "type": "object",
+            "properties": {
+              "bevel_width": {
+                "type": "number",
+                "minimum": 0
+              },
+              "bevel_segments": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 12
+              },
+              "subdivision": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 6
+              },
+              "smooth": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      }
+    },
+    "exports": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "GLB",
+          "GLTF",
+          "FBX",
+          "OBJ",
+          "STL"
+        ]
+      }
+    }
+  },
+  "additionalProperties": false
+}
