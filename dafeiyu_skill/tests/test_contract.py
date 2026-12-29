@@ -36,7 +36,7 @@ class SkillContractTests(unittest.TestCase):
         self.assertNotIn("BLENDERDA_EXE", launcher)
         self.assertIn("no external engine will be substituted", launcher)
 
-    def test_bundle_layout_is_relative_to_package_root(self):
+    def test_windows_launcher_uses_only_bundled_engine(self):\n        launcher = (ROOT / "scripts" / "engine_launcher.ps1").read_text(encoding="utf-8")\n        self.assertIn("runtime\\\\{0}\\\\blender.exe", launcher)\n        self.assertIn("no external engine will be substituted", launcher)\n        self.assertIn("--background --python", launcher)\n\n    def test_bundle_layout_is_relative_to_package_root(self):
         builder = (ROOT / "scripts" / "build_bundle.py").read_text(encoding="utf-8")
         self.assertIn('item.relative_to(stage).as_posix()', builder)
         self.assertIn('"engine_source_revision": args.source_revision', builder)
