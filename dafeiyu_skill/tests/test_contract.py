@@ -1,6 +1,10 @@
 import json
 import pathlib
+import subprocess
+import sys
+import tempfile
 import unittest
+import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 
@@ -41,7 +45,42 @@ class SkillContractTests(unittest.TestCase):
         self.assertIn("no external engine will be substituted", launcher.lower())
         self.assertIn("--background --python", launcher)
 
-    def test_bundle_builder_creates_single_root_with_bundled_runtime(self):\n        with tempfile.TemporaryDirectory() as temp:\n            temp_path = pathlib.Path(temp)\n            engine = temp_path / "engine"\n            engine.mkdir()\n            (engine / "blender.exe").write_bytes(b"test-runtime-placeholder")\n            archive = temp_path / "dafeiyu-test.zip"\n            builder = ROOT / "scripts" / "build_bundle.py"\n            subprocess.run([\n                sys.executable, str(builder),\n                "--engine-dir", str(engine),\n                "--output", str(archive),\n                "--platform", "windows-x64",\n                "--source-revision", "test-revision",\n            ], check=True, capture_output=True, text=True)\n            with zipfile.ZipFile(archive) as package:\n                names = set(package.namelist())\n                self.assertIn("runtime/windows-x64/blender.exe", names)\n                self.assertIn("scripts/engine_launcher.ps1", names)\n                self.assertIn("bundle-manifest.json", names)\n                self.assertFalse(any(name.startswith("dafeiyu-test_staging/") for name in names))\n                manifest = json.loads(package.read("bundle-manifest.json"))\n                self.assertTrue(manifest["engine_included"])\n                self.assertEqual(manifest["engine_source_revision"], "test-revision")\n\n    def test_bundle_layout_is_relative_to_package_root(self):
+    def test_bundle_builder_creates_single_root_with_bundled_runtime(self):
+        with tempfile.TemporaryDirectory() as temp:
+            temp_path = pathlib.Path(temp)
+            engine = temp_path / "engine"
+            engine.mkdir()
+            (engine / "blender.exe").write_bytes(b"test-runtime-placeholder")
+            archive = temp_path / "dafeiyu-test.zip"
+            builder = ROOT / "scripts" / "build_bundle.py"
+            subprocess.run(
+                [
+                    sys.executable,
+                    str(builder),
+                    "--engine-dir",
+                    str(engine),
+                    "--output",
+                    str(archive),
+                    "--platform",
+                    "windows-x64",
+                    "--source-revision",
+                    "test-revision",
+                ],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            with zipfile.ZipFile(archive) as package:
+                names = set(package.namelist())
+                self.assertIn("runtime/windows-x64/blender.exe", names)
+                self.assertIn("scripts/engine_launcher.ps1", names)
+                self.assertIn("bundle-manifest.json", names)
+                self.assertFalse(any(name.startswith("dafeiyu-test_staging/") for name in names))
+                manifest = json.loads(package.read("bundle-manifest.json"))
+                self.assertTrue(manifest["engine_included"])
+                self.assertEqual(manifest["engine_source_revision"], "test-revision")
+
+    def test_bundle_layout_is_relative_to_package_root(self):
         builder = (ROOT / "scripts" / "build_bundle.py").read_text(encoding="utf-8")
         self.assertIn("item.relative_to(stage).as_posix()", builder)
         self.assertIn('"engine_source_revision": args.source_revision', builder)
