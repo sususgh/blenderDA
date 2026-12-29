@@ -47,9 +47,9 @@ python scripts/build_bundle.py --engine-dir "D:/BlenderDA/build_windows/bin/Rele
 - tests/test_contract.py：协议静态测试。
 
 ## Windows 启动示例
-完整安装包中直接运行：
+完整 Windows 安装包中直接运行（无需额外安装 Python 或建模软件）：
 ```powershell
-python .\\scripts\\engine_launcher.py --request .\\scene-request.json
+powershell -NoProfile -ExecutionPolicy Bypass -File .\\scripts\\engine_launcher.ps1 -Request .\\scene-request.json
 ```
 
 PowerShell:
