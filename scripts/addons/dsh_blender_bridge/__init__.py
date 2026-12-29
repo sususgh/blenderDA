@@ -28,6 +28,7 @@ _jobs = queue.Queue()
 _server = None
 _server_thread = None
 _timer_registered = False
+_bridge_token = ""
 _MAX_BODY = 1024 * 1024
 
 
@@ -166,8 +167,7 @@ class _Handler(BaseHTTPRequestHandler):
         if self.path != "/execute":
             _json_response(self, 404, {"ok": False, "error": "not_found"})
             return
-        prefs = _prefs()
-        expected = prefs.token if prefs else ""
+        expected = _bridge_token
         supplied = self.headers.get("Authorization", "")
         if not expected or not secrets.compare_digest(supplied, "Bearer " + expected):
             _json_response(self, 401, {"ok": False, "error": "unauthorized"})
@@ -194,12 +194,13 @@ class _Handler(BaseHTTPRequestHandler):
 
 
 def _start_server():
-    global _server, _server_thread, _timer_registered
+    global _server, _server_thread, _timer_registered, _bridge_token
     if _server is not None:
         return
     prefs = _prefs()
     if not prefs or len(prefs.token) < 24:
         raise RuntimeError("Set a bridge token of at least 24 characters in Add-on Preferences first.")
+    _bridge_token = prefs.token
     _server = ThreadingHTTPServer((_HOST, prefs.port), _Handler)
     _server.daemon_threads = True
     _server_thread = threading.Thread(target=_server.serve_forever, name="DSHBlenderBridge", daemon=True)
@@ -210,11 +211,12 @@ def _start_server():
 
 
 def _stop_server():
-    global _server, _server_thread, _timer_registered
+    global _server, _server_thread, _timer_registered, _bridge_token
     if _server is not None:
         _server.shutdown()
         _server.server_close()
         _server = None
+    _bridge_token = ""
     _server_thread = None
     if _timer_registered and bpy.app.timers.is_registered(_pump_jobs):
         bpy.app.timers.unregister(_pump_jobs)
