@@ -1,0 +1,143 @@
+name: Dafeiyu Self-contained Windows Runtime
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/dafeiyu-runtime-windows.yml"
+      - "dafeiyu_skill/**"
+      - "CMakeLists.txt"
+      - "GNUmakefile"
+      - "build_files/windows/**"
+      - "build_files/cmake/**"
+      - "source/**"
+      - "intern/**"
+      - "extern/**"
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows-x64:
+    name: Build BlenderDA and package the Skill (Windows x64)
+    runs-on: windows-2022
+    timeout-minutes: 360
+    steps:
+      - name: Free runner disk space
+        shell: pwsh
+        run: |
+          $targets = @(
+            "C:\Android",
+            "C:\hostedtoolcache\windows\go",
+            "C:\hostedtoolcache\windows\Java_Temurin-Hotspot_jdk"
+          )
+          foreach ($target in $targets) {
+            if (Test-Path $target) {
+              Remove-Item $target -Recurse -Force -ErrorAction SilentlyContinue
+            }
+          }
+          Get-PSDrive -PSProvider FileSystem | Format-Table Name, @{N="FreeGB";E={[math]::Round($_.Free/1GB,1)}}
+
+      - name: Checkout BlenderDA source and required libraries
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          lfs: true
+          fetch-depth: 0
+
+      - name: Build BlenderDA release runtime
+        shell: cmd
+        run: |
+          call make.bat full 2022 x64 builddir %GITHUB_WORKSPACE%\build_dafeiyu
+          if errorlevel 1 exit /b 1
+
+      - name: Verify the built BlenderDA executable
+        shell: pwsh
+        run: |
+          $exe = Join-Path $env:GITHUB_WORKSPACE "build_dafeiyu\bin\Release\blender.exe"
+          if (!(Test-Path $exe)) {
+            throw "BlenderDA executable not found at $exe"
+          }
+          & $exe --background --python-expr "import bpy; print('DAFEIYU_ENGINE_OK', bpy.app.version_string)"
+          if ($LASTEXITCODE -ne 0) { throw "BlenderDA runtime smoke test failed" }
+
+      - name: Run a real headless character creation test
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP "dafeiyu-engine-smoke"
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          $request = @{
+            project_name = "Dafeiyu Windows Runtime Smoke Test"
+            output_dir = $out
+            objects = @()
+            character = @{
+              name = "SmokeTestCharacter"
+              height = 1.8
+            }
+            character_animation = @{
+              enabled = $true
+              action = "wave"
+              frame_start = 1
+              frame_end = 24
+              fps = 24
+            }
+            render = @{
+              enabled = $false
+            }
+            exports = @()
+          } | ConvertTo-Json -Depth 12
+          $requestPath = Join-Path $env:RUNNER_TEMP "dafeiyu-smoke-request.json"
+          Set-Content -Path $requestPath -Value $request -Encoding utf8
+          $exe = Join-Path $env:GITHUB_WORKSPACE "build_dafeiyu\bin\Release\blender.exe"
+          $worker = Join-Path $env:GITHUB_WORKSPACE "dafeiyu_skill\scripts\blenderda_worker.py"
+          & $exe --background --python $worker -- --request $requestPath
+          if ($LASTEXITCODE -ne 0) { throw "Character creation worker failed" }
+          $reportPath = Join-Path $out "production-report.json"
+          if (!(Test-Path $reportPath)) { throw "Worker did not produce production-report.json" }
+          $report = Get-Content $reportPath -Raw | ConvertFrom-Json
+          if ($report.status -ne "completed") { throw "Worker report status is not completed" }
+          if (!$report.character.armature -or $report.character.bone_count -lt 10) {
+            throw "Character armature validation failed"
+          }
+          if (!(Test-Path (Join-Path $out "project.blend"))) { throw "Blend project was not saved" }
+          Write-Host "DAFEIYU_CHARACTER_SMOKE_OK"
+          Get-Content $reportPath
+
+      - name: Assemble self-contained Skill ZIP
+        shell: pwsh
+        run: |
+          $output = Join-Path $env:RUNNER_TEMP "Dafeiyu-BlenderDA-Skill-windows-x64.zip"
+          $engineDir = Join-Path $env:GITHUB_WORKSPACE "build_dafeiyu\bin\Release"
+          python dafeiyu_skill\scripts\build_bundle.py --engine-dir "$engineDir" --output "$output" --platform windows-x64 --source-revision "$env:GITHUB_SHA"
+          if ($LASTEXITCODE -ne 0) { throw "Self-contained bundle assembly failed" }
+          if (!(Test-Path $output)) { throw "Bundle ZIP was not created" }
+          "DAFEIYU_BUNDLE_PATH=$output" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Get-Item $output | Format-List Name,Length,FullName
+
+      - name: Verify ZIP contains the engine and Skill
+        shell: pwsh
+        run: |
+          $extract = Join-Path $env:RUNNER_TEMP "dafeiyu-bundle-verify"
+          Expand-Archive -Path $env:DAFEIYU_BUNDLE_PATH -DestinationPath $extract -Force
+          $exe = Join-Path $extract "runtime\windows-x64\blender.exe"
+          $launcher = Join-Path $extract "scripts\engine_launcher.py"
+          $manifestPath = Join-Path $extract "bundle-manifest.json"
+          foreach ($path in @($exe, $launcher, $manifestPath)) {
+            if (!(Test-Path $path)) { throw "Required bundled file missing: $path" }
+          }
+          $manifest = Get-Content $manifestPath -Raw | ConvertFrom-Json
+          if (!$manifest.engine_included -or !$manifest.engine_executable_sha256) {
+            throw "Bundle manifest does not confirm the embedded engine"
+          }
+          $request = Join-Path $env:RUNNER_TEMP "dafeiyu-smoke-request.json"
+          & python $launcher --request $request
+          if ($LASTEXITCODE -ne 0) { throw "Bundled launcher smoke test failed" }
+          Write-Host "DAFEIYU_SELF_CONTAINED_BUNDLE_OK"
+
+      - name: Upload the complete Windows Skill package
+        uses: actions/upload-artifact@v4
+        with:
+          name: Dafeiyu-BlenderDA-Skill-windows-x64
+          path: ${{ env.DAFEIYU_BUNDLE_PATH }}
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
