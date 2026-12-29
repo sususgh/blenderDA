@@ -13,11 +13,11 @@
 ## 自包含引擎包（目标分发形态）
 最终面向用户的 ZIP 安装包应同时包含 Skill 脚本和 BlenderDA 运行引擎，用户不需要另外下载或手动填写引擎路径。`scripts/engine_launcher.py` 会按操作系统和 CPU 架构自动定位 `runtime/<platform>/` 并启动 worker。
 
-**重要：当前 Git 开发分支只提交了打包器和启动器源码，尚未提交/生成编译后的 BlenderDA 二进制运行时。** 需先成功构建本仓库，再使用：
+**开发分支本身不直接存放大型引擎二进制。** 新增的 GitHub Actions 工作流会从本仓库源码构建 Windows x64 BlenderDA，执行引擎启动检查和人物骨架生成测试，再把完整引擎与 Skill 合并为一个 ZIP 工件。工作流成功后，从该次 Actions 运行的 Artifacts 下载 `Dafeiyu-BlenderDA-Skill-windows-x64`。
 ```bash
 python scripts/build_bundle.py --engine-dir "D:/BlenderDA/build_windows/bin/Release" --output ./Dafeiyu-BlenderDA-Skill-windows.zip --platform windows-x64 --source-revision <BlenderDA源码完整commit SHA>
 ```
-每个平台分别打包；不能把 Windows 二进制当作 Android/macOS/Linux 引擎。打包器会将引擎目录完整复制到 ZIP 的 `runtime/<platform>/`，生成引擎文件 SHA-256 清单，并把文件直接放在压缩包根目录，不额外套临时目录。平台标识支持 `windows-x64`、`windows-arm64`、`linux-x64`、`linux-arm64`、`macos-x64`、`macos-arm64`。分发前必须核对当前源码版本的许可证、保留版权声明，并按适用 GPL 版本提供完整对应源代码和构建/安装脚本。仓库现有许可证标识存在冲突，许可证核查完成前不得发布二进制安装包。
+每个平台分别打包；不能把 Windows 二进制当作 Android/macOS/Linux 引擎。打包器会将引擎目录完整复制到 ZIP 的 `runtime/<platform>/`，生成引擎文件 SHA-256 清单，并把文件直接放在压缩包根目录，不额外套临时目录。平台标识支持 `windows-x64`、`windows-arm64`、`linux-x64`、`linux-arm64`、`macos-x64`、`macos-arm64`。分发时随包保留对应许可证及第三方版权声明，并按适用许可要求提供对应源码和必要的构建/安装材料。
 
 ## 引擎约束
 唯一生产引擎为 BlenderDA。不会自动改用其他软件或在线生成引擎。正式自包含包必须携带匹配平台的完整引擎运行目录；启动器只从包内 `runtime/<platform>/` 寻找引擎，缺失时明确报错，不回退到外部软件。
@@ -56,5 +56,5 @@ PowerShell:
 $env:BLENDERDA_EXE = "D:\BlenderDA\build_windows\bin\Release\blender.exe"
 & $env:BLENDERDA_EXE --background --python ".\dafeiyu_skill\scripts\blenderda_worker.py" -- --request ".\scene-request.json"
 
-## 状态说明
-这是技能包与 BlenderDA 内部执行脚本的首个集成版本，提供可执行的场景构建基础。它不代表 BlenderDA 已在用户电脑完成编译、安装或 DSH 控制授权；这些仍需在实际 Windows 环境验证。
+## 自动构建与下载\n工作流定义：`.github/workflows/dafeiyu-runtime-windows.yml`。它会构建 Windows x64 引擎、运行真实的无界面人物/骨架生成测试、组装自包含 ZIP，并再次从解压目录启动包内引擎验证。构建未成功时不会上传可交付工件。\n\n## 状态说明
+这是技能包与 BlenderDA 内部执行脚本的集成开发版。GitHub Actions 工件通过后，代表 CI 环境中的引擎构建和无界面测试通过；仍需在目标 Windows 电脑验证显卡/驱动、实际渲染、DSH 控制授权和真实创作质量。
