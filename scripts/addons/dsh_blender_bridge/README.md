@@ -28,3 +28,16 @@ All Blender API operations are queued and executed on Blender's main thread. The
 - Do not bind this service to `0.0.0.0` or forward the port.
 - The first release is a safe foundation, not a complete autonomous character-modeling engine. Complex mesh editing, sculpting, rigging, animation, and rendering workflows will be added after this connection layer passes real Blender tests.
 - The add-on must be enabled and the bridge started in Blender before DSH tools can operate.
+
+
+## Development version 0.2
+
+The bridge now also supports:
+- Additional primitives: plane, cone, torus and Suzanne.
+- Custom mesh construction from explicit vertex and face arrays, with 50,000-vertex/face limits.
+- Object selection by exact name.
+- Non-destructive bevel, subdivision, solidify, mirror, array, decimate and weighted-normal modifiers.
+- Applying a named modifier, smooth shading, and Principled BSDF material setup.
+- Transform keyframes, frame-range configuration and still rendering.
+
+The bridge remains loopback-only and authenticated. Modifier application changes mesh data; render and save operations write to disk. Advanced sculpting, automatic retopology, UV generation, character rigging and complex animation are not yet included.
