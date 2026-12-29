@@ -8,7 +8,7 @@ all bpy access happens on Blender's main thread via a timer.
 bl_info = {
     "name": "DSH Blender Control Bridge",
     "author": "DSH contributors",
-    "version": (0, 2, 1),
+    "version": (0, 3, 0),
     "blender": (3, 6, 0),
     "location": "Edit > Preferences > Add-ons > DSH Blender Control Bridge",
     "description": "Secure local control API for the BigFish DSH modeling assistant",
@@ -21,6 +21,8 @@ import queue
 import secrets
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+from . import advanced_workflows
 
 _HOST = "127.0.0.1"
 _DEFAULT_PORT = 8765
@@ -357,7 +359,8 @@ def _dispatch(action, params):
         bpy.ops.wm.save_as_mainfile(filepath=bpy.path.abspath(filepath))
         return {"saved": bpy.data.filepath}
 
-    raise ValueError("Unsupported action: " + str(action))
+    return advanced_workflows.dispatch(bpy, action, params)
+
 
 
 def _pump_jobs():
@@ -391,7 +394,7 @@ class _Handler(BaseHTTPRequestHandler):
                 "inspect_scene", "create_mesh", "create_cube", "create_uv_sphere", "create_cylinder", "create_plane", "create_cone", "create_torus", "create_monkey",
                 "select_object", "add_modifier", "apply_modifier", "shade_smooth", "set_pbr_material", "uv_smart_project", "create_basic_rig", "insert_pose_keyframe",
                 "set_active_material_color", "set_active_transform", "rename_active", "uv_smart_project", "create_basic_rig", "insert_pose_keyframe", "insert_transform_keyframe",
-                "set_frame_range", "render_still", "save_blend"
+                "set_frame_range", "render_still", "save_blend",\n                "sculpt_refine_mesh", "clean_mesh_topology", "add_multires_sculpt_levels",\n                "inspect_skin_weights", "repair_skin_weights", "generate_starter_action",\n                "preview_character_action", "create_procedural_pbr_material", "pack_uv_islands", "bake_pbr_texture"
             ]})
         else:
             _json_response(self, 404, {"ok": False, "error": "not_found"})
