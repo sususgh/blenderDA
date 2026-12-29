@@ -1,0 +1,23 @@
+name: Dafeiyu Skill Contract
+on:
+  push:
+    paths:
+      - "dafeiyu_skill/**"
+      - ".github/workflows/dafeiyu-skill-contract.yml"
+  pull_request:
+    paths:
+      - "dafeiyu_skill/**"
+      - ".github/workflows/dafeiyu-skill-contract.yml"
+  workflow_dispatch:
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile Skill scripts
+        run: python -m compileall -q dafeiyu_skill/scripts
+      - name: Run contract tests
+        run: python -m unittest discover -s dafeiyu_skill/tests -v
