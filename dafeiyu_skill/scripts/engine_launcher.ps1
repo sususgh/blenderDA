@@ -24,7 +24,7 @@ if (!(Test-Path -LiteralPath $engine -PathType Leaf)) {
 if (!(Test-Path -LiteralPath $worker -PathType Leaf)) {
     throw "Bundled BlenderDA worker is missing: $worker"
 }
-$requestPath = (Resolve-Path -LiteralPath $Request).Path
+$requestPath = (Resolve-Path -LiteralPath $Request -ErrorAction Stop).Path
 Push-Location $skillRoot
 try {
     & $engine --background --python $worker -- --request $requestPath
