@@ -15,12 +15,12 @@
 
 **重要：当前 Git 开发分支只提交了打包器和启动器源码，尚未提交/生成编译后的 BlenderDA 二进制运行时。** 需先成功构建本仓库，再使用：
 ```bash
-python scripts/build_bundle.py --engine-dir "D:/BlenderDA/build_windows/bin/Release" --output ./Dafeiyu-BlenderDA-Skill-windows.zip --platform windows-x64
+python scripts/build_bundle.py --engine-dir "D:/BlenderDA/build_windows/bin/Release" --output ./Dafeiyu-BlenderDA-Skill-windows.zip --platform windows-x64 --source-revision <BlenderDA源码完整commit SHA>
 ```
-每个平台分别打包；不能把 Windows 二进制当作 Android/macOS/Linux 引擎。分发 BlenderDA 二进制时必须核对当前源码版本的许可证、保留版权声明，并按适用 GPL 版本提供完整对应源代码和构建/安装脚本。详见 `bundle-manifest.json` 和 `THIRD_PARTY_NOTICES.md`（由打包器生成）。
+每个平台分别打包；不能把 Windows 二进制当作 Android/macOS/Linux 引擎。打包器会将引擎目录完整复制到 ZIP 的 `runtime/<platform>/`，生成引擎文件 SHA-256 清单，并把文件直接放在压缩包根目录，不额外套临时目录。平台标识支持 `windows-x64`、`windows-arm64`、`linux-x64`、`linux-arm64`、`macos-x64`、`macos-arm64`。分发前必须核对当前源码版本的许可证、保留版权声明，并按适用 GPL 版本提供完整对应源代码和构建/安装脚本。仓库现有许可证标识存在冲突，许可证核查完成前不得发布二进制安装包。
 
 ## 引擎约束
-唯一生产引擎为 BlenderDA。不会自动改用其他软件或在线生成引擎。仓库是 Blender 源码镜像；源码仓库不等于已安装的可执行程序。必须先构建/安装该仓库产出的 BlenderDA，并配置 BLENDERDA_EXE。
+唯一生产引擎为 BlenderDA。不会自动改用其他软件或在线生成引擎。正式自包含包必须携带匹配平台的完整引擎运行目录；启动器只从包内 `runtime/<platform>/` 寻找引擎，缺失时明确报错，不回退到外部软件。
 
 ## 人物与动画模块（第一阶段）
 - `character` 请求创建可编辑的人体部件灰模、基础面部标记和人体骨架。
