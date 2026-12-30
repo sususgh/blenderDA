@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>大肥鱼 AI 3D 工作站</title>
+<style>
+:root{color-scheme:dark;font:14px/1.5 "Segoe UI","Microsoft YaHei",sans-serif;background:#10141d;color:#e8edf7}
+*{box-sizing:border-box}body{margin:0;height:100vh;display:grid;grid-template-rows:56px 1fr}
+header{display:flex;align-items:center;justify-content:space-between;padding:0 20px;background:#171e2b;border-bottom:1px solid #293448}
+.brand{font-size:18px;font-weight:700}.state{color:#9eabc0}.layout{min-height:0;display:grid;grid-template-columns:minmax(300px,34%) 1fr;gap:12px;padding:12px}
+.panel{background:#171e2b;border:1px solid #293448;border-radius:12px;min-height:0;overflow:auto;padding:14px}
+h2{font-size:15px;margin:0 0 10px}.muted{color:#91a0b7}.hint{font-size:12px;color:#91a0b7}
+textarea{width:100%;min-height:330px;resize:vertical;background:#0d121b;color:#e8edf7;border:1px solid #34445d;border-radius:8px;padding:12px;font:12px/1.5 Consolas,monospace}
+button{border:0;border-radius:8px;padding:10px 16px;background:#6c8cff;color:white;font-weight:700;cursor:pointer;margin-top:10px}
+button:disabled{opacity:.5;cursor:wait}.preview{min-height:360px;background:#0b1018;border:1px dashed #34445d;border-radius:10px;display:grid;place-items:center;overflow:hidden}
+.preview img{max-width:100%;max-height:62vh;object-fit:contain}.status{padding:10px;background:#0d121b;border-radius:8px;margin:10px 0;white-space:pre-wrap}
+pre{white-space:pre-wrap;word-break:break-word;color:#b9c7dc;font-size:12px}
+@media(max-width:800px){body{height:auto;min-height:100vh;grid-template-rows:56px auto}.layout{grid-template-columns:1fr}.preview{min-height:260px}}
+</style></head>
+<body>
+<header><div class="brand">🐟 大肥鱼 AI 3D 工作站</div><div class="state" id="health">正在连接本地 BlenderDA…</div></header>
+<main class="layout">
+<section class="panel"><h2>AI 任务输入 / DSH 本地桥接</h2>
+<p class="hint">此版本接收 DSH AI 规划后的结构化场景任务；不会伪装成已接入 DSH 原生聊天输入框。</p>
+<textarea id="request">{
+  "project_name": "Dafeiyu First Model",
+  "quality": "draft",
+  "objects": [
+    {"name":"展示主体","primitive":"UV_SPHERE","location":[0,0,1],"scale":[1,1,1],
+     "material":{"base_color":[0.25,0.55,0.95,1],"roughness":0.35},
+     "refine":{"smooth":true,"subdivision":1}}
+  ],
+  "render":{"enabled":true,"resolution_x":960,"resolution_y":540,"samples":16},
+  "exports":["OBJ"]
+}</textarea>
+<button id="run">提交建模任务</button>
+<div class="status" id="status">等待任务。DSH 可向本机 POST /api/tasks 提交相同 JSON。</div>
+<h2>任务日志</h2><pre id="log">暂无日志</pre></section>
+<section class="panel"><h2>模型预览</h2><div class="preview" id="preview"><span class="muted">提交任务后显示 BlenderDA 渲染预览</span></div>
+<h2 style="margin-top:14px">交付信息</h2><pre id="result">尚未生成模型</pre></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);let active=null;
+async function health(){try{const r=await fetch('/api/health');const d=await r.json();$('health').textContent=d.ok&&d.engine_exists?'本地引擎已就绪 · BlenderDA':'引擎缺失';}catch(e){$('health').textContent='本地服务连接失败';}}
+async function submit(){let payload;try{payload=JSON.parse($('request').value);}catch(e){$('status').textContent='JSON 格式错误：'+e.message;return;}
+$('run').disabled=true;$('status').textContent='正在提交…';$('log').textContent='';$('result').textContent='';$('preview').innerHTML='<span class="muted">等待 BlenderDA 生成预览…</span>';
+try{const r=await fetch('/api/tasks',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const d=await r.json();if(!r.ok)throw Error(d.error||r.statusText);active=d.task_id;$('status').textContent='任务已排队：'+active;poll();}catch(e){$('status').textContent='提交失败：'+e.message;$('run').disabled=false;}}
+async function poll(){if(!active)return;try{const r=await fetch('/api/tasks/'+active);const d=await r.json();$('status').textContent='任务 '+active+' · '+d.status+'\n'+(d.events||[]).map(x=>x.message).join('\n');
+$('log').textContent=(d.events||[]).map(x=>'['+new Date(x.time*1000).toLocaleTimeString()+'] '+x.message).join('\n');
+if(d.status==='completed'){const p=d.preview;if(p){const url='/api/tasks/'+active+'/preview';$('preview').innerHTML='<div class="muted">渲染文件：'+p+'</div>';}$('result').textContent=JSON.stringify({project:d.project,preview:d.preview,report:d.report},null,2);$('run').disabled=false;return;}
+if(d.status==='failed'){$('result').textContent=JSON.stringify(d,null,2);$('run').disabled=false;return;}
+setTimeout(poll,1200);}catch(e){$('status').textContent='读取任务状态失败：'+e.message;$('run').disabled=false;}}
+$('run').addEventListener('click',submit);health();setInterval(health,5000);
+</script></body></html>
