@@ -33,18 +33,24 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\engine_launcher.ps
 启动后会同时显示真正的 BlenderDA 原生窗口，并运行本地命令服务。API 监听 `http://127.0.0.1:8765`，只绑定回环地址。DSH 本地执行器可调用 `POST /api/viewport/commands`，再轮询返回的 result_url；`GET /api/viewport/status` 返回当前原生窗口、活动对象、模式和雕刻笔刷状态。
 
 当前白名单命令：PING、CREATE_PRIMITIVE、SET_TRANSFORM、ENTER_SCULPT、EXIT_SCULPT、SET_SCULPT_BRUSH、SET_SCULPT_SYMMETRY、SET_SCULPT_BRUSH_SETTINGS、SCULPT_STROKE、SAVE_PROJECT、UNDO、REDO。雕刻参数示例：
+
 ```json
 {"command":"SET_SCULPT_BRUSH","payload":{"brush":"Grab"}}
 {"command":"SET_SCULPT_SYMMETRY","payload":{"enabled":true}}
 {"command":"SET_SCULPT_BRUSH_SETTINGS","payload":{"size":72,"strength":0.35}}
 {"command":"SCULPT_STROKE","payload":{"size":64,"points":[{"x":0.45,"y":0.50,"pressure":1.0},{"x":0.47,"y":0.52,"pressure":0.85}]}}
 ```
-另保留 `POST /api/tasks` 的后台 scene-request 生成流程。SCULPT_STROKE 的 x/y 是 0..1 的归一化坐标，基于当前真实 3D View 区域，y 从底部向上；笔迹交由 Blender 原生 `bpy.ops.sculpt.brush_stroke` 执行，并启用视口位置重算与忽略背景点击。**这已经是原生雕刻笔迹接口，但 DSH 原生聊天自动接线、AI 对视口截图的视觉理解与坐标规划、操作系统级鼠标/键盘接管、视口画面回传，以及 Windows 实机连续雕刻验收仍未完成。** 不得将接口存在等同于无人值守高精度人物建模已完成。
+
+另保留 `POST /api/tasks` 的后台 scene-request 生成流程。SCULPT_STROKE 的 x/y 是 0..1 的归一化坐标，基于当前真实 3D View 区域，y 从底部向上；笔迹交由 Blender 原生 `bpy.ops.sculpt.brush_stroke` 执行，并启用视口位置重算与忽略背景点击。
+
+当前新增 Windows 原生输入驱动，支持限定 BlenderDA PID 的可见鼠标/键盘事件；`POST /api/desktop/input` 仅在 UI 心跳有效且目标窗口保持前台焦点时执行。**真实屏幕鼠标/键盘笔迹闭环**还需要 AI 视觉理解、屏幕截图回传、动作规划、焦点与输入释放保护以及 Windows 实机连续操作测试；接口存在不等于 AI 已经能独立完成高精度建模。**Windows 实机验收尚未完成**，不得将静态合同测试描述为实机验证。
 
 将完整 Skill ZIP 解压到一个目录，然后由 AI 宿主/DSH 本地执行器调用：
+
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\engine_launcher.ps1 -Request .\scene-request.json
 ```
+
 PowerShell 是 Windows 自带组件；最终用户无需额外安装 Python 或建模软件。
 
 ## 自动构建与验收
@@ -70,6 +76,34 @@ PowerShell 是 Windows 自带组件；最终用户无需额外安装 Python 或�
 8. 渲染：相机、灯光、世界、色彩管理、采样、降噪和分辨率。
 9. 交付：优先保存可编辑 .blend；按构建能力导出 GLB/glTF、FBX、OBJ、STL；附预览和制作报告。
 10. 验收：检查文件存在、网格非空、UV、材质、帧范围、渲染结果和导出文件。
+
+## 游戏资产生产线（新增目标与验收规范）
+目标是减少重复外包建模成本，生成可编辑、可优化、可导入项目的游戏资产，而不是只生成展示用模型。所有资产必须保留可编辑源工程，并按目标引擎配置导出。
+
+### 资产类别
+- 角色与生物：主角、NPC、敌人、动物、怪物；支持身体比例、面部、手指、发型、服装、盔甲、配件和表情。
+- 道具与装备：武器、工具、家具、容器、载具部件、交互物件。
+- 环境资产：建筑模块、室内套件、地形、岩石、植被、道路和场景装饰。
+- 游戏特效辅助网格：可用于粒子、技能、破坏效果和碰撞的辅助模型。
+
+### 游戏资产标准流程
+1. 先识别目标平台、镜头距离、资产尺寸、风格、预算和目标引擎；缺失时使用明确标注的默认值，不假称已知。
+2. 建立比例与轮廓灰模，先通过构图和可读性检查，再进入精细制作。
+3. 按镜头距离和性能预算规划高模/低模；需要烘焙时保留高模源件，并制作法线、AO、曲率等贴图。
+4. 为实时变形资产设计可变形拓扑、关节循环线和合理边流；检查极点、薄面、非流形边和自相交。
+5. 创建 UV 并检查重叠、拉伸、填充率和纹素密度；按需拆分材质槽与贴图集。
+6. 创建 PBR 材质，明确 Base Color、Metallic、Roughness、Normal、AO 等贴图用途和色彩空间。
+7. 角色按需求生成骨架、蒙皮权重、面部控制和动作；检查关节弯曲、穿插和极端姿势。
+8. 生成 LOD 层级、碰撞体和资源命名；不得把高模直接当作所有平台的最终实时资产。
+9. 根据项目目标导出 Unreal、Unity 或 Godot 可接收的 FBX/glTF 等格式；导出前检查单位、轴向、缩放、骨骼、动画和材质兼容性。
+10. 输出源工程、导出文件、预览图、资产清单、性能统计和自动验收报告。
+
+### 质量门槛
+- Draft：快速形体验证，不得标注为可发布资产。
+- Game-ready：拓扑、UV、材质、骨骼（如适用）、LOD/碰撞（如适用）及目标引擎导入检查全部完成。
+- Hero/High detail：在 Game-ready 基础上增加精细雕刻、微表面细节、高质量贴图、表情/变形测试和渲染验收。
+- 每项指标需记录实际测量值；未实现的自动检查标记为 pending，不可虚报通过。
+- 不能仅凭文本提示保证摄影级细节或商业级拓扑；必须通过参考、迭代、视口检查和目标引擎验证。
 
 ## 质量档位
 - Draft：快速灰模和低采样预览。
