@@ -47,7 +47,7 @@ $('run').disabled=true;$('status').textContent='正在提交…';$('log').textCo
 try{const r=await fetch('/api/tasks',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const d=await r.json();if(!r.ok)throw Error(d.error||r.statusText);active=d.task_id;$('status').textContent='任务已排队：'+active;poll();}catch(e){$('status').textContent='提交失败：'+e.message;$('run').disabled=false;}}
 async function poll(){if(!active)return;try{const r=await fetch('/api/tasks/'+active);const d=await r.json();$('status').textContent='任务 '+active+' · '+d.status+'\n'+(d.events||[]).map(x=>x.message).join('\n');
 $('log').textContent=(d.events||[]).map(x=>'['+new Date(x.time*1000).toLocaleTimeString()+'] '+x.message).join('\n');
-if(d.status==='completed'){const p=d.preview;if(p){const url='/api/tasks/'+active+'/preview';$('preview').innerHTML='<div class="muted">渲染文件：'+p+'</div>';}$('result').textContent=JSON.stringify({project:d.project,preview:d.preview,report:d.report},null,2);$('run').disabled=false;return;}
+if(d.status==='completed'){const p=d.preview;if(p){const url='/api/tasks/'+active+'/preview';$('preview').innerHTML='<img alt="BlenderDA 渲染预览" src="'+url+'?t='+Date.now()+'">';}$('result').textContent=JSON.stringify({project:d.project,preview:d.preview,report:d.report},null,2);$('run').disabled=false;return;}
 if(d.status==='failed'){$('result').textContent=JSON.stringify(d,null,2);$('run').disabled=false;return;}
 setTimeout(poll,1200);}catch(e){$('status').textContent='读取任务状态失败：'+e.message;$('run').disabled=false;}}
 $('run').addEventListener('click',submit);health();setInterval(health,5000);
