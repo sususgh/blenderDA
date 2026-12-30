@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Local Dafeiyu session bridge. Run with the bundled BlenderDA Python runtime."""
 import json
+import math
 import os
 import subprocess
 import threading
@@ -20,12 +21,84 @@ INBOX = BRIDGE / "inbox"
 OUTBOX = BRIDGE / "outbox"
 STATUS_FILE = BRIDGE / "status.json"
 UI_COMMANDS = {"PING", "CREATE_PRIMITIVE", "SET_TRANSFORM", "ENTER_SCULPT",
-               "EXIT_SCULPT", "SAVE_PROJECT", "UNDO", "REDO"}
+               "EXIT_SCULPT", "SET_SCULPT_BRUSH", "SET_SCULPT_SYMMETRY",
+               "SET_SCULPT_BRUSH_SETTINGS", "SAVE_PROJECT", "UNDO", "REDO"}
+UI_PRIMITIVES = {"CUBE", "UV_SPHERE", "ICO_SPHERE", "CYLINDER", "CONE", "TORUS", "PLANE"}
+UI_BRUSHES = {"Draw", "Smooth", "Grab", "Clay", "Crease"}
 TASKS = {}
 LOCK = threading.RLock()
 HOST = "127.0.0.1"
 PORT = int(os.environ.get("DAFEIYU_PORT", "8765"))
 
+
+def _finite_vector(value, key):
+    if not isinstance(value, list) or len(value) != 3:
+        raise ValueError(key + " must contain exactly three numbers")
+    result = [float(item) for item in value]
+    if not all(math.isfinite(item) for item in result):
+        raise ValueError(key + " must contain finite numbers")
+    return result
+
+
+def validate_ui_command(request):
+    if not isinstance(request, dict):
+        raise ValueError("expected a JSON object")
+    command = str(request.get("command", "")).upper()
+    if command not in UI_COMMANDS:
+        raise ValueError("unsupported native UI command")
+    payload = request.get("payload", {})
+    if not isinstance(payload, dict):
+        raise ValueError("payload must be an object")
+    clean = {}
+    if command == "CREATE_PRIMITIVE":
+        primitive = str(payload.get("primitive", "CUBE")).upper()
+        if primitive not in UI_PRIMITIVES:
+            raise ValueError("unsupported primitive")
+        clean = {"primitive": primitive,
+                 "name": str(payload.get("name", "Dafeiyu_Object"))[:96]}
+        for key in ("location", "rotation_euler", "scale"):
+            if key in payload:
+                clean[key] = _finite_vector(payload[key], key)
+    elif command == "SET_TRANSFORM":
+        obj = payload.get("object")
+        if not isinstance(obj, str) or not obj.strip():
+            raise ValueError("object is required")
+        clean["object"] = obj[:128]
+        for key in ("location", "rotation_euler", "scale"):
+            if key in payload:
+                clean[key] = _finite_vector(payload[key], key)
+        if len(clean) == 1:
+            raise ValueError("at least one transform value is required")
+    elif command == "SET_SCULPT_BRUSH":
+        brush = str(payload.get("brush", ""))
+        if brush not in UI_BRUSHES:
+            raise ValueError("unsupported sculpt brush")
+        clean["brush"] = brush
+    elif command == "SET_SCULPT_SYMMETRY":
+        if not isinstance(payload.get("enabled"), bool):
+            raise ValueError("enabled must be boolean")
+        clean["enabled"] = payload["enabled"]
+    elif command == "SET_SCULPT_BRUSH_SETTINGS":
+        if "size" in payload:
+            size = int(payload["size"])
+            if not 1 <= size <= 5000:
+                raise ValueError("brush size must be between 1 and 5000")
+            clean["size"] = size
+        if "strength" in payload:
+            strength = float(payload["strength"])
+            if not math.isfinite(strength) or not 0.0 <= strength <= 1.0:
+                raise ValueError("brush strength must be between 0 and 1")
+            clean["strength"] = strength
+        if not clean:
+            raise ValueError("size or strength is required")
+    elif command == "SAVE_PROJECT":
+        path = payload.get("path")
+        if not isinstance(path, str) or not path.strip():
+            raise ValueError("path is required")
+        clean["path"] = path
+    elif command == "ENTER_SCULPT" and payload.get("object"):
+        clean["object"] = str(payload["object"])[:128]
+    return command, clean
 
 def publish(task_id, status, message, **extra):
     event = {"time": time.time(), "status": status, "message": message, **extra}
@@ -156,18 +229,24 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(413, {"error": "request body must be 1..2097152 bytes"})
             request = json.loads(self.rfile.read(length).decode("utf-8"))
             if path == "/api/viewport/commands":
-                if not isinstance(request, dict) or request.get("command") not in UI_COMMANDS:
-                    return self.send_json(400, {"error": "command must be one of the allow-listed BlenderDA UI commands",
-                                                "allowed": sorted(UI_COMMANDS)})
-                if not isinstance(request.get("payload", {}), dict):
-                    return self.send_json(400, {"error": "payload must be a JSON object"})
+                try:
+                    command, payload = validate_ui_command(request)
+                except (TypeError, ValueError, OverflowError) as exc:
+                    return self.send_json(400, {"error": str(exc), "allowed": sorted(UI_COMMANDS)})
                 if not STATUS_FILE.is_file():
                     return self.send_json(503, {"error": "Interactive BlenderDA UI is not connected"})
+                try:
+                    ui_status = json.loads(STATUS_FILE.read_text(encoding="utf-8"))
+                    if time.time() - float(ui_status.get("updated_at", 0)) > 10:
+                        return self.send_json(503, {"error": "Interactive BlenderDA UI heartbeat is stale"})
+                except (OSError, ValueError, json.JSONDecodeError):
+                    return self.send_json(503, {"error": "Interactive BlenderDA UI status is unreadable"})
                 command_id = uuid.uuid4().hex
                 INBOX.mkdir(parents=True, exist_ok=True)
                 command_path = INBOX / (command_id + ".json")
                 temp_path = command_path.with_suffix(".tmp")
-                temp_path.write_text(json.dumps(request, ensure_ascii=False), encoding="utf-8")
+                temp_path.write_text(json.dumps({"command": command, "payload": payload},
+                                                ensure_ascii=False), encoding="utf-8")
                 os.replace(str(temp_path), str(command_path))
                 return self.send_json(202, {"command_id": command_id, "status": "queued",
                                             "result_url": "/api/viewport/commands/" + command_id})
