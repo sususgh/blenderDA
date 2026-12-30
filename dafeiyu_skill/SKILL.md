@@ -18,13 +18,19 @@ description: Create, refine, texture, rig, animate, render, and export 3D assets
 
 ## Windows 使用方式
 
-启动随包 BlenderDA 原生桌面 UI（第一阶段原生集成）：\n\n```powershell\npowershell -NoProfile -ExecutionPolicy Bypass -File .\\scripts\\engine_launcher.ps1 -Interactive\n```\n\n启动本地结构化任务桥接/旧版任务面板：
+启动随包 BlenderDA 原生桌面 UI（第一阶段原生集成）：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\engine_launcher.ps1 -Interactive
+```
+
+启动原生 UI + DSH 本地命令桥接：
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\engine_launcher.ps1 -Serve
 ```
 
-默认打开 `http://127.0.0.1:8765/`。DSH 本地执行器可将模型规划结果以 scene-request JSON POST 到 `http://127.0.0.1:8765/api/tasks`，收到 task_id 后轮询 `/api/tasks/{task_id}`。该桥接只在本机回环地址监听，不引入独立云端 AI API；它是 DSH 集成适配接口，不代表 DSH 原生聊天 UI 已完成接线。
+启动后显示真正的 BlenderDA 原生窗口；本地 API 监听 `http://127.0.0.1:8765`，只绑定回环地址。DSH 本地执行器可调用 `POST /api/viewport/commands`，再轮询返回的 result_url。当前允许命令包括 PING、CREATE_PRIMITIVE、SET_TRANSFORM、ENTER_SCULPT、EXIT_SCULPT、SAVE_PROJECT、UNDO、REDO。另保留 `POST /api/tasks` 的后台 scene-request 生成流程。该接口是 DSH 本地适配层，不代表 DSH 原生聊天 UI 已完成接线。
 
 将完整 Skill ZIP 解压到一个目录，然后由 AI 宿主/DSH 本地执行器调用：
 ```powershell
