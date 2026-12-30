@@ -103,6 +103,18 @@ class NativeAddonContractTests(unittest.TestCase):
         ):
             self.assertIn(token, skill)
 
+    def test_visible_os_mouse_keyboard_driver_is_scoped_to_blenderda(self):
+        driver = (ROOT / "scripts" / "desktop_input.py").read_text(encoding="utf-8")
+        server = (ROOT / "scripts" / "session_server.py").read_text(encoding="utf-8")
+        addon = (ADDON / "__init__.py").read_text(encoding="utf-8")
+        for token in ("SendInput", "SetCursorPos", "GetForegroundWindow",
+                      "visible_os_input", "normalized to 0..1"):
+            self.assertIn(token, driver)
+        for token in ('"/api/desktop/input"', "execute_visible_input",
+                      "allowed_types", "BlenderDA UI process id"):
+            self.assertIn(token, server)
+        self.assertIn('"pid": os.getpid()', addon)
+
     def test_no_fake_html_viewport_claim(self):
         readme = (ADDON / "README.md").read_text(encoding="utf-8")
         self.assertIn("真实 3D 视图右侧侧栏", readme)
