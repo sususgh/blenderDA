@@ -18,6 +18,176 @@ bl_info = {
 
 import bpy
 from bpy.props import EnumProperty
+import json
+import os
+import time
+import uuid
+from pathlib import Path
+
+SKILL_ROOT = Path(__file__).resolve().parents[1]
+BRIDGE_ROOT = Path(os.environ.get(
+    "DAFEIYU_BRIDGE_DIR", str(SKILL_ROOT / "workspace" / "bridge")
+)).resolve()
+INBOX = BRIDGE_ROOT / "inbox"
+OUTBOX = BRIDGE_ROOT / "outbox"
+STATUS_FILE = BRIDGE_ROOT / "status.json"
+BRIDGE_POLL_INTERVAL = 0.20
+_LAST_STATUS_WRITE = 0.0
+
+
+def _write_bridge_status(last_command=None, last_error=None):
+    active = bpy.context.view_layer.objects.active
+    status = {
+        "ok": True,
+        "engine": "BlenderDA",
+        "version": bpy.app.version_string,
+        "ui_process": True,
+        "scene": bpy.context.scene.name,
+        "active_object": active.name if active else None,
+        "active_mode": bpy.context.mode,
+        "object_count": len(bpy.context.scene.objects),
+        "last_command": last_command,
+        "last_error": last_error,
+        "updated_at": time.time(),
+    }
+    BRIDGE_ROOT.mkdir(parents=True, exist_ok=True)
+    temp = STATUS_FILE.with_suffix(".tmp")
+    temp.write_text(json.dumps(status, ensure_ascii=False, indent=2), encoding="utf-8")
+    os.replace(str(temp), str(STATUS_FILE))
+
+
+def _view3d_override():
+    for window in bpy.context.window_manager.windows:
+        for area in window.screen.areas:
+            if area.type == "VIEW_3D":
+                region = next((item for item in area.regions if item.type == "WINDOW"), None)
+                if region:
+                    return {"window": window, "screen": window.screen,
+                            "area": area, "region": region}
+    return None
+
+
+def _execute_bridge_command(command):
+    kind = str(command.get("command", "")).upper()
+    payload = command.get("payload") or {}
+    if kind == "PING":
+        return {"engine": "BlenderDA", "version": bpy.app.version_string,
+                "scene": bpy.context.scene.name, "objects": len(bpy.context.scene.objects),
+                "ui_process": True}
+    if kind == "CREATE_PRIMITIVE":
+        name = str(payload.get("name", "Dafeiyu_Object")).strip()[:96]
+        primitive = str(payload.get("primitive", "CUBE")).upper()
+        operators = {
+            "CUBE": lambda: bpy.ops.mesh.primitive_cube_add(size=2),
+            "UV_SPHERE": lambda: bpy.ops.mesh.primitive_uv_sphere_add(segments=48, ring_count=24),
+            "ICO_SPHERE": lambda: bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3),
+            "CYLINDER": lambda: bpy.ops.mesh.primitive_cylinder_add(vertices=48),
+            "CONE": lambda: bpy.ops.mesh.primitive_cone_add(vertices=48),
+            "TORUS": lambda: bpy.ops.mesh.primitive_torus_add(major_segments=64, minor_segments=24),
+            "PLANE": lambda: bpy.ops.mesh.primitive_plane_add(size=2),
+        }
+        if primitive not in operators:
+            raise ValueError("Unsupported primitive: " + primitive)
+        override = _view3d_override()
+        if override:
+            with bpy.context.temp_override(**override):
+                operators[primitive]()
+        else:
+            operators[primitive]()
+        obj = bpy.context.object
+        if obj is None or obj.type != "MESH":
+            raise RuntimeError("BlenderDA did not create a mesh object")
+        obj.name = name
+        obj.location = tuple(payload.get("location", (0.0, 0.0, 0.0)))
+        obj.rotation_euler = tuple(payload.get("rotation_euler", (0.0, 0.0, 0.0)))
+        obj.scale = tuple(payload.get("scale", (1.0, 1.0, 1.0)))
+        return {"object": obj.name, "vertices": len(obj.data.vertices),
+                "polygons": len(obj.data.polygons)}
+    if kind == "SET_TRANSFORM":
+        obj = bpy.data.objects.get(str(payload.get("object", "")))
+        if obj is None:
+            raise ValueError("Object not found")
+        for key in ("location", "rotation_euler", "scale"):
+            if key in payload:
+                value = payload[key]
+                if not isinstance(value, (list, tuple)) or len(value) != 3:
+                    raise ValueError(key + " must contain three numbers")
+                setattr(obj, key, tuple(float(v) for v in value))
+        return {"object": obj.name, "location": list(obj.location),
+                "rotation_euler": list(obj.rotation_euler), "scale": list(obj.scale)}
+    if kind == "ENTER_SCULPT":
+        obj = bpy.data.objects.get(str(payload.get("object", ""))) if payload.get("object") else bpy.context.view_layer.objects.active
+        if obj is None or obj.type != "MESH":
+            raise ValueError("Select a mesh object before entering Sculpt Mode")
+        for selected in tuple(bpy.context.selected_objects):
+            selected.select_set(False)
+        obj.select_set(True)
+        bpy.context.view_layer.objects.active = obj
+        override = _view3d_override()
+        if override:
+            with bpy.context.temp_override(**override, active_object=obj, object=obj):
+                bpy.ops.object.mode_set(mode="SCULPT")
+        else:
+            bpy.ops.object.mode_set(mode="SCULPT")
+        return {"mode": "SCULPT", "object": obj.name}
+    if kind == "EXIT_SCULPT":
+        override = _view3d_override()
+        if override:
+            with bpy.context.temp_override(**override):
+                bpy.ops.object.mode_set(mode="OBJECT")
+        else:
+            bpy.ops.object.mode_set(mode="OBJECT")
+        return {"mode": "OBJECT"}
+    if kind == "SAVE_PROJECT":
+        raw = payload.get("path")
+        if not raw:
+            raise ValueError("SAVE_PROJECT requires payload.path")
+        target = Path(raw).expanduser().resolve()
+        projects = (SKILL_ROOT / "workspace" / "projects").resolve()
+        if not target.is_relative_to(projects):
+            raise ValueError("Project saves are restricted to workspace/projects")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        bpy.ops.wm.save_as_mainfile(filepath=str(target))
+        return {"path": str(target), "saved": target.is_file()}
+    if kind == "UNDO":
+        bpy.ops.ed.undo()
+        return {"undo": True}
+    if kind == "REDO":
+        bpy.ops.ed.redo()
+        return {"redo": True}
+    raise ValueError("Unsupported BlenderDA command: " + kind)
+
+
+def _poll_bridge_commands():
+    global _LAST_STATUS_WRITE
+    INBOX.mkdir(parents=True, exist_ok=True)
+    OUTBOX.mkdir(parents=True, exist_ok=True)
+    for path in sorted(INBOX.glob("*.json"))[:8]:
+        processing = path.with_suffix(".processing")
+        try:
+            os.replace(str(path), str(processing))
+        except OSError:
+            continue
+        command_id = path.stem
+        result = {"command_id": command_id, "status": "completed",
+                  "finished_at": time.time()}
+        try:
+            command = json.loads(processing.read_text(encoding="utf-8"))
+            result["result"] = _execute_bridge_command(command)
+        except Exception as exc:
+            result["status"] = "failed"
+            result["error"] = str(exc)
+        finally:
+            processing.unlink(missing_ok=True)
+            temp = OUTBOX / (command_id + ".tmp")
+            temp.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+            os.replace(str(temp), str(OUTBOX / (command_id + ".json")))
+            _write_bridge_status(last_command=command_id, last_error=result.get("error"))
+            _LAST_STATUS_WRITE = time.time()
+    if time.time() - _LAST_STATUS_WRITE >= 2.0:
+        _write_bridge_status()
+        _LAST_STATUS_WRITE = time.time()
+    return BRIDGE_POLL_INTERVAL
 
 
 class DAFEIYU_OT_enter_sculpt(bpy.types.Operator):
@@ -172,12 +342,27 @@ _CLASSES = (
 
 def register():
     for cls in _CLASSES:
-        bpy.utils.register_class(cls)
+        try:
+            bpy.utils.register_class(cls)
+        except ValueError:
+            pass
+    INBOX.mkdir(parents=True, exist_ok=True)
+    OUTBOX.mkdir(parents=True, exist_ok=True)
+    if not bpy.app.timers.is_registered(_poll_bridge_commands):
+        bpy.app.timers.register(
+            _poll_bridge_commands, first_interval=BRIDGE_POLL_INTERVAL, persistent=True
+        )
+    _write_bridge_status()
 
 
 def unregister():
+    if bpy.app.timers.is_registered(_poll_bridge_commands):
+        bpy.app.timers.unregister(_poll_bridge_commands)
     for cls in reversed(_CLASSES):
-        bpy.utils.unregister_class(cls)
+        try:
+            bpy.utils.unregister_class(cls)
+        except RuntimeError:
+            pass
 
 
 if __name__ == "__main__":
