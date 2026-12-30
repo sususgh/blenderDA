@@ -18,6 +18,6 @@ jobs:
         with:
           python-version: "3.11"
       - name: Compile Skill scripts
-        run: python -m compileall -q dafeiyu_skill/scripts
+        run: python -m compileall -q dafeiyu_skill/scripts dafeiyu_skill/blenderda_addon
       - name: Run contract tests
         run: python -m unittest discover -s dafeiyu_skill/tests -v
