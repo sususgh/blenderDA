@@ -25,6 +25,7 @@ OUTBOX = BRIDGE_ROOT / "outbox"
 STATUS_FILE = BRIDGE_ROOT / "status.json"
 POLL_INTERVAL = 0.20
 _REGISTERED = False
+_LAST_STATUS_WRITE = 0.0
 
 
 def _atomic_json(path, value):
@@ -62,7 +63,6 @@ def _create_primitive(payload):
     }
     if kind not in dimensions:
         raise ValueError("Unsupported primitive: " + kind)
-    mesh = bpy.data.meshes.new(name + "_Mesh")
     # Use Blender's native operators for standard primitive topology.
     # These are invoked with a real VIEW_3D context when available.
     override = _view3d_override()
@@ -82,7 +82,6 @@ def _create_primitive(payload):
         operators[kind]()
     obj = bpy.context.object
     if obj is None or obj.type != "MESH":
-        bpy.data.meshes.remove(mesh)
         raise RuntimeError("BlenderDA did not create a mesh object")
     obj.name = name
     obj.location = tuple(payload.get("location", (0.0, 0.0, 0.0)))
@@ -172,6 +171,7 @@ def _write_status(last_command=None, last_error=None):
 
 
 def _poll_commands():
+    global _LAST_STATUS_WRITE
     if not _REGISTERED:
         return None
     INBOX.mkdir(parents=True, exist_ok=True)
@@ -199,6 +199,10 @@ def _poll_commands():
             _atomic_json(OUTBOX / (command_id + ".json"), result)
             _write_status(last_command=command_id,
                           last_error=result.get("error"))
+            _LAST_STATUS_WRITE = time.time()
+    if time.time() - _LAST_STATUS_WRITE >= 2.0:
+        _write_status()
+        _LAST_STATUS_WRITE = time.time()
     return POLL_INTERVAL
 
 
