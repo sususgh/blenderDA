@@ -32,13 +32,14 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\engine_launcher.ps
 
 启动后会同时显示真正的 BlenderDA 原生窗口，并运行本地命令服务。API 监听 `http://127.0.0.1:8765`，只绑定回环地址。DSH 本地执行器可调用 `POST /api/viewport/commands`，再轮询返回的 result_url；`GET /api/viewport/status` 返回当前原生窗口、活动对象、模式和雕刻笔刷状态。
 
-当前白名单命令：PING、CREATE_PRIMITIVE、SET_TRANSFORM、ENTER_SCULPT、EXIT_SCULPT、SET_SCULPT_BRUSH、SET_SCULPT_SYMMETRY、SET_SCULPT_BRUSH_SETTINGS、SAVE_PROJECT、UNDO、REDO。雕刻参数示例：
+当前白名单命令：PING、CREATE_PRIMITIVE、SET_TRANSFORM、ENTER_SCULPT、EXIT_SCULPT、SET_SCULPT_BRUSH、SET_SCULPT_SYMMETRY、SET_SCULPT_BRUSH_SETTINGS、SCULPT_STROKE、SAVE_PROJECT、UNDO、REDO。雕刻参数示例：
 ```json
 {"command":"SET_SCULPT_BRUSH","payload":{"brush":"Grab"}}
 {"command":"SET_SCULPT_SYMMETRY","payload":{"enabled":true}}
 {"command":"SET_SCULPT_BRUSH_SETTINGS","payload":{"size":72,"strength":0.35}}
+{"command":"SCULPT_STROKE","payload":{"size":64,"points":[{"x":0.45,"y":0.50,"pressure":1.0},{"x":0.47,"y":0.52,"pressure":0.85}]}}
 ```
-另保留 `POST /api/tasks` 的后台 scene-request 生成流程。**当前已能通过本地队列控制真实 BlenderDA 窗口中的对象、雕刻模式、笔刷和参数；尚未完成的部分是 DSH 原生聊天自动接线、真实屏幕鼠标/键盘笔迹闭环、视口画面回传，以及 Windows 实机验收。** 不得把“切换雕刻工具”说成 AI 已经完成鼠标雕刻。
+另保留 `POST /api/tasks` 的后台 scene-request 生成流程。SCULPT_STROKE 的 x/y 是 0..1 的归一化坐标，基于当前真实 3D View 区域，y 从底部向上；笔迹交由 Blender 原生 `bpy.ops.sculpt.brush_stroke` 执行，并启用视口位置重算与忽略背景点击。**这已经是原生雕刻笔迹接口，但 DSH 原生聊天自动接线、AI 对视口截图的视觉理解与坐标规划、操作系统级鼠标/键盘接管、视口画面回传，以及 Windows 实机连续雕刻验收仍未完成。** 不得将接口存在等同于无人值守高精度人物建模已完成。
 
 将完整 Skill ZIP 解压到一个目录，然后由 AI 宿主/DSH 本地执行器调用：
 ```powershell
