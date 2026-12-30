@@ -1,6 +1,7 @@
 param(
     [string]$Request,
     [switch]$Serve,
+    [switch]$Interactive,
     [int]$Port = 8765
 )
 
@@ -20,8 +21,17 @@ switch ($architecture.ToUpperInvariant()) {
 $engine = Join-Path $skillRoot ("runtime\{0}\blender.exe" -f $platform)
 $worker = Join-Path $PSScriptRoot "blenderda_worker.py"
 $server = Join-Path $PSScriptRoot "session_server.py"
+$nativeUiBootstrap = Join-Path $PSScriptRoot "launch_native_ui.py"
 if (!(Test-Path -LiteralPath $engine -PathType Leaf)) {
     throw "This Skill package is missing its bundled BlenderDA runtime for $platform. No external engine will be substituted."
+}
+if ($Interactive) {
+    if (!(Test-Path -LiteralPath $nativeUiBootstrap -PathType Leaf)) {
+        throw "Native BlenderDA UI bootstrap is missing: $nativeUiBootstrap"
+    }
+    $process = Start-Process -FilePath $engine -ArgumentList @("--python", $nativeUiBootstrap) -WorkingDirectory $skillRoot -PassThru
+    Write-Host ("Dafeiyu native BlenderDA UI started (PID {0}). Open the 大肥鱼 tab in the 3D View sidebar." -f $process.Id)
+    exit 0
 }
 if ($Serve) {
     if (!(Test-Path -LiteralPath $server -PathType Leaf)) {
@@ -37,7 +47,7 @@ if ($Serve) {
     exit 0
 }
 if ([string]::IsNullOrWhiteSpace($Request)) {
-    throw "Specify -Request <scene-request.json> or -Serve."
+    throw "Specify -Interactive, -Request <scene-request.json>, or -Serve."
 }
 if (!(Test-Path -LiteralPath $worker -PathType Leaf)) {
     throw "Bundled BlenderDA worker is missing: $worker"
