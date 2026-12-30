@@ -29,7 +29,7 @@ class NativeAddonContractTests(unittest.TestCase):
 
     def test_no_fake_html_viewport_claim(self):
         readme = (ADDON / "README.md").read_text(encoding="utf-8")
-        self.assertIn("真实 3D View Sidebar", readme)
+        self.assertIn("真实 3D 视图右侧侧栏", readme)
         self.assertIn("尚未实现", readme)
 
 
