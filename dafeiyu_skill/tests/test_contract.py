@@ -60,6 +60,8 @@ class SkillContractTests(unittest.TestCase):
     def test_windows_launcher_supports_workstation_mode(self):
         launcher = (ROOT / "scripts" / "engine_launcher.ps1").read_text(encoding="utf-8")
         self.assertIn("[switch]$Serve", launcher)
+        self.assertIn("[switch]$Interactive", launcher)
+        self.assertIn("launch_native_ui.py", launcher)
         self.assertIn("session_server.py", launcher)
         self.assertIn("127.0.0.1", launcher)
 
@@ -92,6 +94,8 @@ class SkillContractTests(unittest.TestCase):
                 names = set(package.namelist())
                 self.assertIn("runtime/windows-x64/blender.exe", names)
                 self.assertIn("scripts/engine_launcher.ps1", names)
+                self.assertIn("scripts/launch_native_ui.py", names)
+                self.assertIn("blenderda_addon/__init__.py", names)
                 self.assertIn("bundle-manifest.json", names)
                 self.assertFalse(any(name.startswith("dafeiyu-test_staging/") for name in names))
                 manifest = json.loads(package.read("bundle-manifest.json"))
