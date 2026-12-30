@@ -46,8 +46,23 @@ jobs:
         uses: actions/checkout@v4
         with:
           submodules: recursive
-          lfs: true
+          lfs: false
           fetch-depth: 0
+
+      - name: Restore Blender upstream Git LFS assets
+        shell: pwsh
+        run: |
+          git lfs install --local
+          git config lfs.url https://projects.blender.org/blender/blender.git/info/lfs
+          git lfs fetch origin "$env:GITHUB_SHA"
+          if ($LASTEXITCODE -ne 0) {
+            throw "Could not restore Blender source assets from the upstream Blender LFS store."
+          }
+          git lfs checkout
+          if ($LASTEXITCODE -ne 0) {
+            throw "Could not materialize the fetched Blender LFS assets."
+          }
+          git lfs ls-files | Select-Object -First 20
 
       - name: Set up Python for Skill packaging
         uses: actions/setup-python@v5
