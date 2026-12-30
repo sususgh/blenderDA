@@ -17,6 +17,15 @@ description: Create, refine, texture, rig, animate, render, and export 3D assets
 - 所有几何、UV、材质、贴图节点、修改器、骨架、动画、灯光、渲染和导出均通过随包 BlenderDA 的 bpy API 完成。
 
 ## Windows 使用方式
+
+启动本地大肥鱼工作站：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\engine_launcher.ps1 -Serve
+```
+
+默认打开 `http://127.0.0.1:8765/`。DSH 本地执行器可将模型规划结果以 scene-request JSON POST 到 `http://127.0.0.1:8765/api/tasks`，收到 task_id 后轮询 `/api/tasks/{task_id}`。该桥接只在本机回环地址监听，不引入独立云端 AI API；它是 DSH 集成适配接口，不代表 DSH 原生聊天 UI 已完成接线。
+
 将完整 Skill ZIP 解压到一个目录，然后由 AI 宿主/DSH 本地执行器调用：
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\engine_launcher.ps1 -Request .\scene-request.json
