@@ -93,6 +93,20 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(200, {"ok": True, "engine": "BlenderDA",
                                         "engine_exists": ENGINE.is_file(), "port": PORT})
         parts = path.strip("/").split("/")
+        if len(parts) == 4 and parts[:2] == ["api", "tasks"] and parts[3] == "preview":
+            with LOCK:
+                task = TASKS.get(parts[2])
+                preview = task.get("preview") if task else None
+            if not preview or not Path(preview).is_file():
+                return self.send_json(404, {"error": "preview not ready"})
+            body = Path(preview).read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "image/png")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if len(parts) == 3 and parts[0] == "api" and parts[1] == "tasks":
             with LOCK:
                 task = TASKS.get(parts[2])
