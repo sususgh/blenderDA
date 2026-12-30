@@ -29,7 +29,8 @@ if ($Interactive) {
     if (!(Test-Path -LiteralPath $nativeUiBootstrap -PathType Leaf)) {
         throw "Native BlenderDA UI bootstrap is missing: $nativeUiBootstrap"
     }
-    $process = Start-Process -FilePath $engine -ArgumentList @("--python", $nativeUiBootstrap) -WorkingDirectory $skillRoot -PassThru
+    $bootstrapArg = '"' + $nativeUiBootstrap + '"'
+    $process = Start-Process -FilePath $engine -ArgumentList @("--python", $bootstrapArg) -WorkingDirectory $skillRoot -PassThru
     Write-Host ("Dafeiyu native BlenderDA UI started (PID {0}). Open the 大肥鱼 tab in the 3D View sidebar." -f $process.Id)
     exit 0
 }
