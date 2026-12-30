@@ -18,7 +18,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\engine_launcher.ps
 
 ## 本地工作站首版
 
-Windows 完整包可通过 `scripts/engine_launcher.ps1 -Serve` 启动本地工作站，默认地址为 `http://127.0.0.1:8765/`。本地桥接接口：
+Windows 完整包可通过 `scripts/engine_launcher.ps1 -Interactive` 直接启动随包 BlenderDA 的原生桌面 UI，并在真实 3D View 侧栏显示“大肥鱼”控制面板。`-Serve` 仍保留为本地结构化任务桥接/旧版任务面板模式，默认地址为 `http://127.0.0.1:8765/`。本地桥接接口：
 - `GET /api/health`：检查桥接服务和随包引擎。
 - `POST /api/tasks`：提交符合 scene-request schema 的 JSON 任务，返回 task_id。
 - `GET /api/tasks/{task_id}`：读取真实任务状态、事件和结果。
