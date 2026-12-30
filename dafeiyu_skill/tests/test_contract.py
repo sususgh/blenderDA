@@ -51,7 +51,7 @@ class SkillContractTests(unittest.TestCase):
         self.assertIn("ThreadingHTTPServer((HOST, PORT)", bridge)
         self.assertIn("/api/tasks", bridge)
         self.assertIn("/api/health", bridge)
-        self.assertIn("parts[3] == \\\"preview\\\"", bridge)
+        self.assertIn('parts[3] == "preview"', bridge)
         self.assertIn("fetch('/api/tasks'", ui)
         self.assertIn("大肥鱼 AI 3D 工作站", ui)
 
