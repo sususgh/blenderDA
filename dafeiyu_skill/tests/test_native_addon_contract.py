@@ -111,7 +111,7 @@ class NativeAddonContractTests(unittest.TestCase):
                       "visible_os_input", "normalized to 0..1"):
             self.assertIn(token, driver)
         for token in ('"/api/desktop/input"', "execute_visible_input",
-                      "allowed_types", "BlenderDA UI process id"):
+                      "allowed_types", "BlenderDA process id is unavailable"):
             self.assertIn(token, server)
         self.assertIn('"pid": os.getpid()', addon)
 
