@@ -11,7 +11,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parents[1]
-ENGINE = ROOT / "runtime" / "windows-x64" / "blender.exe"
+ENGINE = Path(os.environ.get("DAFEIYU_ENGINE", str(ROOT / "runtime" / "windows-x64" / "blender.exe"))).resolve()
 WORKER = ROOT / "scripts" / "blenderda_worker.py"
 UI = ROOT / "workstation" / "index.html"
 DATA = ROOT / "workspace" / "sessions"
