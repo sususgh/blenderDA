@@ -1,0 +1,11 @@
+schema_version = "1.0.0"
+id = "dafeiyu_ai_modeling"
+name = "大肥鱼 AI 建模"
+tagline = "在 BlenderDA 原生 3D 视口中进行 AI 辅助建模与雕刻"
+type = "add-on"
+tags = ["3D View", "Modeling", "Sculpting"]
+version = "0.1.0"
+blender_version_min = "4.5.0"
+maintainer = "Dafeiyu Contributors"
+license = ["SPDX:GPL-3.0-or-later"]
+copyright = ["2026 Dafeiyu Contributors"]
