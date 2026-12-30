@@ -253,7 +253,11 @@ def _execute_bridge_command(command):
         with bpy.context.temp_override(**override, active_object=obj, object=obj):
             if not bpy.ops.sculpt.brush_stroke.poll():
                 raise RuntimeError("Native sculpt brush stroke is unavailable in the current viewport context")
-            result = bpy.ops.sculpt.brush_stroke(stroke=stroke)
+            result = bpy.ops.sculpt.brush_stroke(
+                stroke=stroke,
+                override_location=True,
+                ignore_background_click=True,
+            )
         if "FINISHED" not in result:
             raise RuntimeError("BlenderDA rejected the native sculpt stroke: " + str(result))
         return {"object": obj.name, "mode": obj.mode, "points": len(stroke),

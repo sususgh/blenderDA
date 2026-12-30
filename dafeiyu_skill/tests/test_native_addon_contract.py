@@ -67,6 +67,12 @@ class NativeAddonContractTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             server.validate_ui_command({"command": "SCULPT_STROKE", "payload": {"points": [{"x": 0, "y": 0}]}})
 
+    def test_native_sculpt_stroke_uses_viewport_location_override(self):
+        source = (ADDON / "__init__.py").read_text(encoding="utf-8")
+        self.assertIn("bpy.ops.sculpt.brush_stroke(", source)
+        self.assertIn("override_location=True", source)
+        self.assertIn("ignore_background_click=True", source)
+
     def test_interactive_mode_starts_server_and_native_ui(self):
         launcher = (ROOT / "scripts" / "engine_launcher.ps1").read_text(encoding="utf-8")
         self.assertIn("if ($Interactive -or $Serve)", launcher)
