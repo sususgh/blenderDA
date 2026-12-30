@@ -5,6 +5,7 @@ on:
     paths:
       - ".github/workflows/dafeiyu-runtime-windows.yml"
       - "dafeiyu_skill/scripts/**"
+      - "dafeiyu_skill/blenderda_addon/**"
       - "dafeiyu_skill/schemas/**"
       - "CMakeLists.txt"
       - "GNUmakefile"
@@ -85,6 +86,14 @@ jobs:
           & $exe --background --python-expr "import bpy; print('DAFEIYU_ENGINE_OK', bpy.app.version_string)"
           if ($LASTEXITCODE -ne 0) { throw "BlenderDA runtime smoke test failed" }
 
+      - name: Verify native BlenderDA add-on registration
+        shell: pwsh
+        run: |
+          $exe = Join-Path $env:GITHUB_WORKSPACE "build_dafeiyu\\bin\\Release\\blender.exe"
+          $env:DAFEIYU_ADDON_ROOT = Join-Path $env:GITHUB_WORKSPACE "dafeiyu_skill"
+          & $exe --background --python-expr "import os,sys; sys.path.insert(0,os.environ['DAFEIYU_ADDON_ROOT']); import blenderda_addon; blenderda_addon.register(); print('DAFEIYU_NATIVE_ADDON_OK')"
+          if ($LASTEXITCODE -ne 0) { throw "Native BlenderDA add-on registration failed" }
+
       - name: Run a real headless character creation test
         shell: pwsh
         run: |
@@ -146,7 +155,7 @@ jobs:
           $exe = Join-Path $extract "runtime\windows-x64\blender.exe"
           $launcher = Join-Path $extract "scripts\engine_launcher.ps1"
           $manifestPath = Join-Path $extract "bundle-manifest.json"
-          foreach ($path in @($exe, $launcher, $manifestPath)) {
+          foreach ($path in @($exe, $launcher, $manifestPath, $nativeAddon, $nativeBootstrap)) {
             if (!(Test-Path $path)) { throw "Required bundled file missing: $path" }
           }
           $manifest = Get-Content $manifestPath -Raw | ConvertFrom-Json
