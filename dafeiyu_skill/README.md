@@ -18,7 +18,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\engine_launcher.ps
 
 ## 本地工作站首版
 
-Windows 完整包可通过 `scripts/engine_launcher.ps1 -Interactive` 直接启动随包 BlenderDA 的原生桌面 UI，并在真实 3D View 侧栏显示“大肥鱼”控制面板。`-Serve` 仍保留为本地结构化任务桥接/旧版任务面板模式，默认地址为 `http://127.0.0.1:8765/`。本地桥接接口：
+Windows 完整包通过 `scripts/engine_launcher.ps1 -Interactive` 或 `-Serve` 启动随包 BlenderDA 的原生桌面 UI，并在真实 3D View 侧栏显示“大肥鱼”控制面板。两种模式都会启动本机命令桥接服务（默认 `127.0.0.1:8765`）；`-Serve` 还保留后台 scene-request 任务接口。本地桥接接口：
 - `GET /api/health`：检查桥接服务、随包引擎和原生 UI 心跳。
 - `GET /api/viewport/status`：读取真实 BlenderDA UI 的活动对象、模式和场景状态。
 - `POST /api/viewport/commands`：向真实 UI 提交白名单命令；支持 PING、CREATE_PRIMITIVE、SET_TRANSFORM、ENTER_SCULPT、EXIT_SCULPT、SAVE_PROJECT、UNDO、REDO。
