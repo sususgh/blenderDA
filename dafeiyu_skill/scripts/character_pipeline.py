@@ -77,6 +77,21 @@ def build_character(spec):
       add("Thigh_"+side,(sgn*.14,0,.76),(.115,.13,.29),cloth,"thigh."+side)
       add("Shin_"+side,(sgn*.14,0,.32),(.082,.095,.25),skin,"shin."+side)
       add("Shoe_"+side,(sgn*.14,-.075,.09),(.105,.19,.075),shoe,"foot."+side)
+    # Facial structure: nose bridge/tip, brows, mouth and cheek volume.
+    add("NoseBridge",(0,-.139,2.045),(.025,.035,.065),skin,"head")
+    add("NoseTip",(0,-.166,2.025),(.032,.026,.025),skin,"head")
+    add("Mouth",(0,-.139,1.985),(.047,.012,.012),hair,"head")
+    for side,sgn in (("L",-1),("R",1)):
+      add("Brow_"+side,(sgn*.055,-.139,2.112),(.035,.014,.012),hair,"head")
+      add("Cheek_"+side,(sgn*.075,-.118,2.015),(.042,.025,.035),skin,"head")
+      # Five visible tapered finger forms per hand; separate meshes keep them editable.
+      for finger in range(4):
+        x=sgn*(.63 + (finger-1.5)*.026)
+        add("Finger_%s_%d"%(side,finger),(x,-.018,1.065),(.012,.025,.052),skin,"hand."+side)
+      add("Thumb_"+side,(sgn*.685,-.035,1.105),(.018,.035,.045),skin,"hand."+side)
+      # Shoe sole and cuff add readable silhouette detail.
+      add("ShoeSole_"+side,(sgn*.14,-.085,.045),(.108,.195,.018),hair,"foot."+side)
+      add("SockCuff_"+side,(sgn*.14,0,.205),(.087,.098,.035),cloth,"shin."+side)
     arm=_rig(name)
     for obj,bone in parts: _bind(obj,arm,bone)
     arm.scale=(k,k,k)
