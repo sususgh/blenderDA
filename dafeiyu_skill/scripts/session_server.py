@@ -22,7 +22,7 @@ OUTBOX = BRIDGE / "outbox"
 STATUS_FILE = BRIDGE / "status.json"
 UI_COMMANDS = {"PING", "CREATE_PRIMITIVE", "SET_TRANSFORM", "ENTER_SCULPT",
                "EXIT_SCULPT", "SET_SCULPT_BRUSH", "SET_SCULPT_SYMMETRY",
-               "SET_SCULPT_BRUSH_SETTINGS", "SAVE_PROJECT", "UNDO", "REDO"}
+               "SET_SCULPT_BRUSH_SETTINGS", "SCULPT_STROKE", "SAVE_PROJECT", "UNDO", "REDO"}
 UI_PRIMITIVES = {"CUBE", "UV_SPHERE", "ICO_SPHERE", "CYLINDER", "CONE", "TORUS", "PLANE"}
 UI_BRUSHES = {"Draw", "Smooth", "Grab", "Clay", "Crease"}
 TASKS = {}
@@ -91,6 +91,29 @@ def validate_ui_command(request):
             clean["strength"] = strength
         if not clean:
             raise ValueError("size or strength is required")
+    elif command == "SCULPT_STROKE":
+        points = payload.get("points")
+        if not isinstance(points, list) or not 2 <= len(points) <= 256:
+            raise ValueError("SCULPT_STROKE requires 2..256 viewport points")
+        clean_points = []
+        for point in points:
+            if not isinstance(point, dict):
+                raise ValueError("each stroke point must be an object")
+            x, y = float(point.get("x", -1)), float(point.get("y", -1))
+            pressure = float(point.get("pressure", 1.0))
+            if not all(math.isfinite(v) for v in (x, y, pressure)):
+                raise ValueError("stroke coordinates and pressure must be finite")
+            if not 0.0 <= x <= 1.0 or not 0.0 <= y <= 1.0:
+                raise ValueError("stroke coordinates must be normalized to 0..1")
+            if not 0.0 <= pressure <= 1.0:
+                raise ValueError("stroke pressure must be between 0 and 1")
+            clean_points.append({"x": x, "y": y, "pressure": pressure})
+        clean["points"] = clean_points
+        if "size" in payload:
+            size = int(payload["size"])
+            if not 1 <= size <= 5000:
+                raise ValueError("stroke size must be between 1 and 5000")
+            clean["size"] = size
     elif command == "SAVE_PROJECT":
         path = payload.get("path")
         if not isinstance(path, str) or not path.strip():
