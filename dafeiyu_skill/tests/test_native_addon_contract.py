@@ -56,6 +56,30 @@ class NativeAddonContractTests(unittest.TestCase):
         self.assertIn("session_server.py", launcher)
         self.assertIn("launch_native_ui.py", launcher)
 
+    def test_native_sculpt_controls_and_live_state(self):
+        source = (ADDON / "__init__.py").read_text(encoding="utf-8")
+        for token in (
+            'if kind == "SET_SCULPT_BRUSH":',
+            'if kind == "SET_SCULPT_SYMMETRY":',
+            'if kind == "SET_SCULPT_BRUSH_SETTINGS":',
+            'bpy.context.temp_override(**override',
+            '"brush_size": int(bpy.context.tool_settings.sculpt.brush.size)',
+            '"brush_strength": float(bpy.context.tool_settings.sculpt.brush.strength)',
+            '"symmetry_x": bool(bpy.context.tool_settings.sculpt.use_symmetry_x)',
+        ):
+            self.assertIn(token, source)
+
+    def test_skill_documents_real_ui_limits(self):
+        skill = (ROOT / "SKILL.md").read_text(encoding="utf-8")
+        for token in (
+            "SET_SCULPT_BRUSH",
+            "SET_SCULPT_SYMMETRY",
+            "SET_SCULPT_BRUSH_SETTINGS",
+            "真实屏幕鼠标/键盘笔迹闭环",
+            "Windows 实机验收",
+        ):
+            self.assertIn(token, skill)
+
     def test_no_fake_html_viewport_claim(self):
         readme = (ADDON / "README.md").read_text(encoding="utf-8")
         self.assertIn("真实 3D 视图右侧侧栏", readme)
