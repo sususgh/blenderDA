@@ -1,0 +1,142 @@
+#!/usr/bin/env python3
+"""Local Dafeiyu session bridge. Run with the bundled BlenderDA Python runtime."""
+import json
+import os
+import subprocess
+import threading
+import time
+import uuid
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlparse
+
+ROOT = Path(__file__).resolve().parents[1]
+ENGINE = ROOT / "runtime" / "windows-x64" / "blender.exe"
+WORKER = ROOT / "scripts" / "blenderda_worker.py"
+UI = ROOT / "workstation" / "index.html"
+DATA = ROOT / "workspace" / "sessions"
+TASKS = {}
+LOCK = threading.RLock()
+HOST = "127.0.0.1"
+PORT = int(os.environ.get("DAFEIYU_PORT", "8765"))
+
+
+def publish(task_id, status, message, **extra):
+    event = {"time": time.time(), "status": status, "message": message, **extra}
+    with LOCK:
+        task = TASKS[task_id]
+        task["status"] = status
+        task["events"].append(event)
+        task.update(extra)
+
+
+def run_task(task_id, request):
+    folder = DATA / task_id
+    folder.mkdir(parents=True, exist_ok=True)
+    request_path = folder / "request.json"
+    request["output_dir"] = str(folder / "output")
+    request_path.write_text(json.dumps(request, ensure_ascii=False, indent=2), encoding="utf-8")
+    publish(task_id, "running", "BlenderDA 正在执行建模任务")
+    command = [str(ENGINE), "--background", "--python", str(WORKER),
+               "--", "--request", str(request_path)]
+    try:
+        proc = subprocess.Popen(command, cwd=str(ROOT), stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, text=True, encoding="utf-8",
+                                errors="replace")
+        output, _ = proc.communicate()
+        (folder / "worker.log").write_text(output or "", encoding="utf-8")
+        if proc.returncode:
+            publish(task_id, "failed", "BlenderDA 执行失败", exit_code=proc.returncode,
+                    log_path=str(folder / "worker.log"))
+            return
+        report_path = folder / "output" / "production-report.json"
+        if not report_path.is_file():
+            publish(task_id, "failed", "引擎未生成 production-report.json",
+                    log_path=str(folder / "worker.log"))
+            return
+        report = json.loads(report_path.read_text(encoding="utf-8"))
+        publish(task_id, "completed", "模型任务已完成", report=report,
+                preview=report.get("preview"), project=report.get("blend"),
+                log_path=str(folder / "worker.log"))
+    except Exception as exc:
+        publish(task_id, "failed", "启动 BlenderDA 时发生异常", error=str(exc))
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "DafeiyuLocalBridge/0.1"
+
+    def log_message(self, fmt, *args):
+        print("[DafeiyuBridge] " + (fmt % args))
+
+    def send_json(self, status, value):
+        body = json.dumps(value, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        path = urlparse(self.path).path
+        if path == "/":
+            if not UI.is_file():
+                return self.send_json(404, {"error": "workstation UI missing"})
+            body = UI.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        if path == "/api/health":
+            return self.send_json(200, {"ok": True, "engine": "BlenderDA",
+                                        "engine_exists": ENGINE.is_file(), "port": PORT})
+        parts = path.strip("/").split("/")
+        if len(parts) == 3 and parts[0] == "api" and parts[1] == "tasks":
+            with LOCK:
+                task = TASKS.get(parts[2])
+                if task is None:
+                    return self.send_json(404, {"error": "task not found"})
+                return self.send_json(200, task)
+        return self.send_json(404, {"error": "not found"})
+
+    def do_POST(self):
+        if urlparse(self.path).path != "/api/tasks":
+            return self.send_json(404, {"error": "not found"})
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if length <= 0 or length > 2 * 1024 * 1024:
+                return self.send_json(413, {"error": "request body must be 1..2097152 bytes"})
+            request = json.loads(self.rfile.read(length).decode("utf-8"))
+            if not isinstance(request, dict) or not isinstance(request.get("objects", []), list):
+                return self.send_json(400, {"error": "expected a scene-request JSON object"})
+            if not isinstance(request.get("project_name"), str) or not request["project_name"].strip():
+                return self.send_json(400, {"error": "project_name is required"})
+            if not ENGINE.is_file() or not WORKER.is_file():
+                return self.send_json(503, {"error": "bundled BlenderDA runtime or worker is missing"})
+            task_id = uuid.uuid4().hex[:12]
+            task = {"task_id": task_id, "status": "queued", "events": [],
+                    "created_at": time.time()}
+            with LOCK:
+                TASKS[task_id] = task
+            publish(task_id, "queued", "任务已进入本地队列")
+            thread = threading.Thread(target=run_task, args=(task_id, request), daemon=True)
+            thread.start()
+            return self.send_json(202, {"task_id": task_id, "status": "queued",
+                                        "status_url": "/api/tasks/" + task_id})
+        except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+            return self.send_json(400, {"error": "invalid JSON: " + str(exc)})
+
+
+def main():
+    if not ENGINE.is_file():
+        raise SystemExit("Bundled BlenderDA runtime not found: " + str(ENGINE))
+    DATA.mkdir(parents=True, exist_ok=True)
+    httpd = ThreadingHTTPServer((HOST, PORT), Handler)
+    print("DAFEIYU_BRIDGE_READY=http://%s:%s" % (HOST, PORT), flush=True)
+    httpd.serve_forever()
+
+
+if __name__ == "__main__":
+    main()
