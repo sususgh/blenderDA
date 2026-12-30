@@ -11,6 +11,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
 
+from desktop_input import execute_visible_input
+
 ROOT = Path(__file__).resolve().parents[1]
 ENGINE = Path(os.environ.get("DAFEIYU_ENGINE", str(ROOT / "runtime" / "windows-x64" / "blender.exe"))).resolve()
 WORKER = ROOT / "scripts" / "blenderda_worker.py"
@@ -244,13 +246,64 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urlparse(self.path).path
-        if path not in ("/api/tasks", "/api/viewport/commands"):
+        if path not in ("/api/tasks", "/api/viewport/commands", "/api/desktop/input"):
             return self.send_json(404, {"error": "not found"})
         try:
             length = int(self.headers.get("Content-Length", "0"))
             if length <= 0 or length > 2 * 1024 * 1024:
                 return self.send_json(413, {"error": "request body must be 1..2097152 bytes"})
             request = json.loads(self.rfile.read(length).decode("utf-8"))
+            if path == "/api/desktop/input":
+                if not isinstance(request, dict):
+                    return self.send_json(400, {"error": "expected a JSON object"})
+                actions = request.get("actions")
+                if not isinstance(actions, list) or not 1 <= len(actions) <= 128:
+                    return self.send_json(400, {"error": "actions must contain 1..128 items"})
+                allowed_types = {"move", "button_down", "button_up", "click", "key_down", "key_up", "key_press", "wheel"}
+                allowed_keys = {"ENTER", "ESC", "TAB", "SPACE", "CTRL", "SHIFT", "ALT",
+                                "G", "R", "S", "X", "Y", "Z", "A", "B", "C", "D", "F",
+                                "M", "O", "P", "Q", "W"}
+                allowed_buttons = {"left", "right", "middle"}
+                for action in actions:
+                    if not isinstance(action, dict) or str(action.get("type", "")).lower() not in allowed_types:
+                        return self.send_json(400, {"error": "unsupported desktop input action"})
+                    kind = str(action["type"]).lower()
+                    if kind == "move":
+                        try:
+                            x, y = float(action["x"]), float(action["y"])
+                        except (KeyError, TypeError, ValueError):
+                            return self.send_json(400, {"error": "move requires numeric x and y"})
+                        if not (math.isfinite(x) and math.isfinite(y) and 0 <= x <= 1 and 0 <= y <= 1):
+                            return self.send_json(400, {"error": "move coordinates must be normalized to 0..1"})
+                    elif kind in {"button_down", "button_up", "click"}:
+                        if str(action.get("button", "left")).lower() not in allowed_buttons:
+                            return self.send_json(400, {"error": "unsupported mouse button"})
+                    elif kind in {"key_down", "key_up", "key_press"}:
+                        if str(action.get("key", "")).upper() not in allowed_keys:
+                            return self.send_json(400, {"error": "unsupported keyboard key"})
+                    elif kind == "wheel":
+                        try:
+                            delta = int(action.get("delta", 0))
+                        except (TypeError, ValueError):
+                            return self.send_json(400, {"error": "wheel delta must be an integer"})
+                        if delta == 0 or not -1200 <= delta <= 1200:
+                            return self.send_json(400, {"error": "wheel delta must be between -1200 and 1200"})
+                if not STATUS_FILE.is_file():
+                    return self.send_json(503, {"error": "Interactive BlenderDA UI is not connected"})
+                try:
+                    ui_status = json.loads(STATUS_FILE.read_text(encoding="utf-8"))
+                    if time.time() - float(ui_status.get("updated_at", 0)) > 10:
+                        return self.send_json(503, {"error": "BlenderDA UI heartbeat is stale"})
+                    pid = int(ui_status.get("pid", 0))
+                    if pid <= 0:
+                        return self.send_json(503, {"error": "BlenderDA process id is unavailable"})
+                except (OSError, ValueError, TypeError, json.JSONDecodeError):
+                    return self.send_json(503, {"error": "BlenderDA UI status is unreadable"})
+                try:
+                    result = execute_visible_input(pid, actions)
+                    return self.send_json(200, {"status": "completed", "result": result})
+                except (OSError, RuntimeError, ValueError, KeyError) as exc:
+                    return self.send_json(409, {"status": "failed", "error": str(exc)})
             if path == "/api/viewport/commands":
                 try:
                     command, payload = validate_ui_command(request)
