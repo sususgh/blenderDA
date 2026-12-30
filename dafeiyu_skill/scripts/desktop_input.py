@@ -9,10 +9,7 @@ import os
 import time
 from ctypes import wintypes
 
-if os.name != "nt":
-    raise OSError("Dafeiyu desktop mouse/keyboard automation currently requires Windows")
-
-user32 = ctypes.WinDLL("user32", use_last_error=True)
+user32 = ctypes.WinDLL("user32", use_last_error=True) if os.name == "nt" else None
 ULONG_PTR = ctypes.c_size_t
 
 class MOUSEINPUT(ctypes.Structure):
@@ -90,6 +87,8 @@ def _move(x, y, origin_x, origin_y, width, height):
 
 def execute_visible_input(pid, actions):
     """Execute a bounded action list only inside the live BlenderDA window."""
+    if os.name != "nt" or user32 is None:
+        raise OSError("Dafeiyu desktop mouse/keyboard automation currently requires Windows")
     if not isinstance(pid, int) or pid <= 0:
         raise ValueError("a valid live BlenderDA process id is required")
     if not isinstance(actions, list) or not 1 <= len(actions) <= 128:
