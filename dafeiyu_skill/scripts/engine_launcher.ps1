@@ -25,16 +25,7 @@ $nativeUiBootstrap = Join-Path $PSScriptRoot "launch_native_ui.py"
 if (!(Test-Path -LiteralPath $engine -PathType Leaf)) {
     throw "This Skill package is missing its bundled BlenderDA runtime for $platform. No external engine will be substituted."
 }
-if ($Interactive) {
-    if (!(Test-Path -LiteralPath $nativeUiBootstrap -PathType Leaf)) {
-        throw "Native BlenderDA UI bootstrap is missing: $nativeUiBootstrap"
-    }
-    $bootstrapArg = '"' + $nativeUiBootstrap + '"'
-    $process = Start-Process -FilePath $engine -ArgumentList @("--python", $bootstrapArg) -WorkingDirectory $skillRoot -PassThru
-    Write-Host ("Dafeiyu native BlenderDA UI started (PID {0}). Open the 大肥鱼 tab in the 3D View sidebar." -f $process.Id)
-    exit 0
-}
-if ($Serve) {
+if ($Interactive -or $Serve) {
     if (!(Test-Path -LiteralPath $server -PathType Leaf)) {
         throw "Bundled Dafeiyu session server is missing: $server"
     }
