@@ -132,14 +132,14 @@ class DAFEIYU_PT_native_modeling(bpy.types.Panel):
             layout.label(text="请选择一个网格对象以开始雕刻", icon="MESH_DATA")
             return
 
-        layout.operator("dafeiyu.enter_sculpt", icon="SCULPTMODE")
+        layout.operator("dafeiyu.enter_sculpt", icon="SCULPTMODE_HLT")
         brushes = layout.box()
         brushes.label(text="原生雕刻笔刷", icon="BRUSH_DATA")
         for brush, label, icon in (
             ("builtin_brush.Draw", "Draw 推拉", "BRUSH_DATA"),
             ("builtin_brush.Smooth", "Smooth 平滑", "MOD_SMOOTH"),
             ("builtin_brush.Grab", "Grab 拖动", "ORIENTATION_GLOBAL"),
-            ("builtin_brush.Clay", "Clay 黏土", "CLAY"),
+            ("builtin_brush.Clay", "Clay 黏土", "BRUSH_DATA"),
             ("builtin_brush.Crease", "Crease 沟槽", "BRUSH_DATA"),
         ):
             op = brushes.operator("dafeiyu.set_native_brush", text=label, icon=icon)
