@@ -39,11 +39,26 @@ if ($Serve) {
     }
     $env:DAFEIYU_PORT = [string]$Port
     $env:DAFEIYU_ENGINE = $engine
+    $bridgeDir = Join-Path $skillRoot "workspace\bridge"
+    New-Item -ItemType Directory -Force -Path $bridgeDir | Out-Null
+    $env:DAFEIYU_BRIDGE_DIR = $bridgeDir
+
+    # Keep the local HTTP/DSH bridge headless; all modeling happens in the
+    # separate interactive BlenderDA process below.
     $serverArg = '"' + $server + '"'
-    $process = Start-Process -FilePath $engine -ArgumentList @("--background", "--python", $serverArg) -WorkingDirectory $skillRoot -PassThru
+    $serverProcess = Start-Process -FilePath $engine -ArgumentList @("--background", "--python", $serverArg) -WorkingDirectory $skillRoot -PassThru
     Start-Sleep -Seconds 2
-    Start-Process ("http://127.0.0.1:{0}/" -f $Port)
-    Write-Host ("Dafeiyu workstation started: http://127.0.0.1:{0}/ (PID {1})" -f $Port, $process.Id)
+
+    $nativeUi = Join-Path $PSScriptRoot "dafeiyu_blender_ui.py"
+    if (!(Test-Path -LiteralPath $nativeUi -PathType Leaf)) {
+        throw "Native BlenderDA UI bridge is missing: $nativeUi"
+    }
+    $uiArg = '"' + $nativeUi + '"'
+    $uiProcess = Start-Process -FilePath $engine -ArgumentList @("--python", $uiArg) -WorkingDirectory $skillRoot -PassThru
+    Start-Sleep -Seconds 3
+
+    Write-Host ("Dafeiyu native BlenderDA workstation started. UI PID: {0}; local bridge PID: {1}; API: http://127.0.0.1:{2}/api/health" -f $uiProcess.Id, $serverProcess.Id, $Port)
+    Write-Host "The actual BlenderDA window is the modeling UI; the local API is for DSH command integration."
     exit 0
 }
 if ([string]::IsNullOrWhiteSpace($Request)) {
