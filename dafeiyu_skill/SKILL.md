@@ -18,7 +18,7 @@ description: Create, refine, texture, rig, animate, render, and export 3D assets
 
 ## Windows 使用方式
 
-启动本地大肥鱼工作站：
+启动随包 BlenderDA 原生桌面 UI（第一阶段原生集成）：\n\n```powershell\npowershell -NoProfile -ExecutionPolicy Bypass -File .\\scripts\\engine_launcher.ps1 -Interactive\n```\n\n启动本地结构化任务桥接/旧版任务面板：
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\engine_launcher.ps1 -Serve
