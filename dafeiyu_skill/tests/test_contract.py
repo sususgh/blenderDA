@@ -45,6 +45,22 @@ class SkillContractTests(unittest.TestCase):
         self.assertIn("no external engine will be substituted", launcher.lower())
         self.assertIn("--background --python", launcher)
 
+    def test_local_bridge_and_workstation_ui_contract(self):
+        bridge = (ROOT / "scripts" / "session_server.py").read_text(encoding="utf-8")
+        ui = (ROOT / "workstation" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("ThreadingHTTPServer((HOST, PORT)", bridge)
+        self.assertIn("/api/tasks", bridge)
+        self.assertIn("/api/health", bridge)
+        self.assertIn("parts[3] == \\\"preview\\\"", bridge)
+        self.assertIn("fetch('/api/tasks'", ui)
+        self.assertIn("大肥鱼 AI 3D 工作站", ui)
+
+    def test_windows_launcher_supports_workstation_mode(self):
+        launcher = (ROOT / "scripts" / "engine_launcher.ps1").read_text(encoding="utf-8")
+        self.assertIn("[switch]$Serve", launcher)
+        self.assertIn("session_server.py", launcher)
+        self.assertIn("127.0.0.1", launcher)
+
     def test_bundle_builder_creates_single_root_with_bundled_runtime(self):
         with tempfile.TemporaryDirectory() as temp:
             temp_path = pathlib.Path(temp)
