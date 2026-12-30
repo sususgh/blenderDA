@@ -42,6 +42,7 @@ def _write_bridge_status(last_command=None, last_error=None):
         "engine": "BlenderDA",
         "version": bpy.app.version_string,
         "ui_process": True,
+        "pid": os.getpid(),
         "scene": bpy.context.scene.name,
         "active_object": active.name if active else None,
         "active_mode": bpy.context.mode,
