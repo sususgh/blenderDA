@@ -90,7 +90,9 @@ def main():
             "engine_executable_sha256": sha256(bundled_exe),
             "runtime_inventory": inventory,
             "launcher": "scripts/engine_launcher.ps1" if args.platform.startswith("windows-") else "scripts/engine_launcher.py",
-            "worker": "scripts/blenderda_worker.py"
+            "worker": "scripts/blenderda_worker.py",
+            "native_addon": "blenderda_addon",
+            "native_ui_bootstrap": "scripts/launch_native_ui.py"
         }
         (stage / "bundle-manifest.json").write_text(
             json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
