@@ -50,6 +50,23 @@ class NativeAddonContractTests(unittest.TestCase):
                 "payload": {"strength": 9},
             })
 
+    def test_native_sculpt_stroke_validation(self):
+        import importlib.util
+        server_path = ROOT / "scripts" / "session_server.py"
+        spec = importlib.util.spec_from_file_location("dafeiyu_session_server_stroke", server_path)
+        server = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(server)
+        command, payload = server.validate_ui_command({
+            "command": "SCULPT_STROKE",
+            "payload": {"points": [{"x": 0.2, "y": 0.4}, {"x": 0.8, "y": 0.6, "pressure": 0.7}], "size": 64},
+        })
+        self.assertEqual(command, "SCULPT_STROKE")
+        self.assertEqual(len(payload["points"]), 2)
+        with self.assertRaises(ValueError):
+            server.validate_ui_command({"command": "SCULPT_STROKE", "payload": {"points": [{"x": 2, "y": 0}, {"x": 0, "y": 1}]}})
+        with self.assertRaises(ValueError):
+            server.validate_ui_command({"command": "SCULPT_STROKE", "payload": {"points": [{"x": 0, "y": 0}]}})
+
     def test_interactive_mode_starts_server_and_native_ui(self):
         launcher = (ROOT / "scripts" / "engine_launcher.ps1").read_text(encoding="utf-8")
         self.assertIn("if ($Interactive -or $Serve)", launcher)
