@@ -138,6 +138,31 @@ def _execute_bridge_command(command):
         else:
             bpy.ops.object.mode_set(mode="OBJECT")
         return {"mode": "OBJECT"}
+    if kind == "SET_SCULPT_BRUSH":
+        brushes = {"Draw": "builtin_brush.Draw", "Smooth": "builtin_brush.Smooth",
+                   "Grab": "builtin_brush.Grab", "Clay": "builtin_brush.Clay",
+                   "Crease": "builtin_brush.Crease"}
+        brush = brushes.get(str(payload.get("brush", "")))
+        if not brush:
+            raise ValueError("Unsupported sculpt brush")
+        if bpy.context.mode != "SCULPT":
+            bpy.ops.object.mode_set(mode="SCULPT")
+        bpy.ops.wm.tool_set_by_id(name=brush)
+        return {"brush": brush.rsplit(".", 1)[-1], "mode": bpy.context.mode}
+    if kind == "SET_SCULPT_SYMMETRY":
+        if bpy.context.mode != "SCULPT":
+            bpy.ops.object.mode_set(mode="SCULPT")
+        bpy.context.tool_settings.sculpt.use_symmetry_x = bool(payload["enabled"])
+        return {"use_symmetry_x": bpy.context.tool_settings.sculpt.use_symmetry_x}
+    if kind == "SET_SCULPT_BRUSH_SETTINGS":
+        if bpy.context.mode != "SCULPT":
+            bpy.ops.object.mode_set(mode="SCULPT")
+        brush = bpy.context.tool_settings.sculpt.brush
+        if "size" in payload:
+            brush.size = int(payload["size"])
+        if "strength" in payload:
+            brush.strength = float(payload["strength"])
+        return {"size": brush.size, "strength": brush.strength}
     if kind == "SAVE_PROJECT":
         raw = payload.get("path")
         if not raw:
@@ -328,7 +353,7 @@ class DAFEIYU_PT_native_modeling(bpy.types.Panel):
             layout.label(text="进入雕刻模式后可直接使用鼠标笔迹", icon="INFO")
 
         note = layout.box()
-        note.label(text="AI 接口状态：待接入 DSH 控制通道", icon="TIME")
+        note.label(text="DSH 本地命令桥接：运行时自动连接", icon="LINKED")
         note.label(text="当前面板直接调用 BlenderDA 原生工具")
 
 
