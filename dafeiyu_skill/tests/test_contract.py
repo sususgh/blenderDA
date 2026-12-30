@@ -45,7 +45,8 @@ class SkillContractTests(unittest.TestCase):
         launcher = (ROOT / "scripts" / "engine_launcher.ps1").read_text(encoding="utf-8")
         self.assertIn(r"runtime\{0}\blender.exe", launcher)
         self.assertIn("no external engine will be substituted", launcher.lower())
-        self.assertIn("--background --python", launcher)
+        self.assertIn('"--background"', launcher)
+        self.assertIn('"--python"', launcher)
 
     def test_local_bridge_and_workstation_ui_contract(self):
         bridge = (ROOT / "scripts" / "session_server.py").read_text(encoding="utf-8")
@@ -56,6 +57,23 @@ class SkillContractTests(unittest.TestCase):
         self.assertIn('parts[3] == "preview"', bridge)
         self.assertIn("fetch('/api/tasks'", ui)
         self.assertIn("大肥鱼 AI 3D 工作站", ui)
+
+    def test_native_addon_registers_real_sculpt_tools(self):
+        addon = (ROOT / "blenderda_addon" / "__init__.py").read_text(encoding="utf-8")
+        for token in ("bpy.types.Panel", "bl_idname = \"VIEW_3D\"",
+                      "bpy.ops.object.mode_set(mode=\"SCULPT\")",
+                      "builtin_brush.Draw", "use_symmetry_x"):
+            self.assertIn(token, addon)
+
+    def test_native_addon_consumes_allow_listed_dsh_commands(self):
+        addon = (ROOT / "blenderda_addon" / "__init__.py").read_text(encoding="utf-8")
+        bridge = (ROOT / "scripts" / "session_server.py").read_text(encoding="utf-8")
+        for token in ("_poll_bridge_commands", "CREATE_PRIMITIVE", "SET_TRANSFORM",
+                      "ENTER_SCULPT", "SAVE_PROJECT", "bpy.app.timers.register"):
+            self.assertIn(token, addon)
+        for token in ("/api/viewport/commands", "/api/viewport/status",
+                      "UI_COMMANDS", "OUTBOX"):
+            self.assertIn(token, bridge)
 
     def test_windows_launcher_supports_workstation_mode(self):
         launcher = (ROOT / "scripts" / "engine_launcher.ps1").read_text(encoding="utf-8")
