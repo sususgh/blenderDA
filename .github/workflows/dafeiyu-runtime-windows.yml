@@ -155,6 +155,8 @@ jobs:
           $exe = Join-Path $extract "runtime\windows-x64\blender.exe"
           $launcher = Join-Path $extract "scripts\engine_launcher.ps1"
           $manifestPath = Join-Path $extract "bundle-manifest.json"
+          $nativeAddon = Join-Path $extract "blenderda_addon\__init__.py"
+          $nativeBootstrap = Join-Path $extract "scripts\launch_native_ui.py"
           foreach ($path in @($exe, $launcher, $manifestPath, $nativeAddon, $nativeBootstrap)) {
             if (!(Test-Path $path)) { throw "Required bundled file missing: $path" }
           }
