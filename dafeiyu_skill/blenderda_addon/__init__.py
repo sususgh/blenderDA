@@ -46,6 +46,12 @@ def _write_bridge_status(last_command=None, last_error=None):
         "active_object": active.name if active else None,
         "active_mode": bpy.context.mode,
         "object_count": len(bpy.context.scene.objects),
+        "sculpt": {
+            "symmetry_x": bool(bpy.context.tool_settings.sculpt.use_symmetry_x),
+            "brush": bpy.context.tool_settings.sculpt.brush.name if bpy.context.tool_settings.sculpt.brush else None,
+            "brush_size": int(bpy.context.tool_settings.sculpt.brush.size) if bpy.context.tool_settings.sculpt.brush else None,
+            "brush_strength": float(bpy.context.tool_settings.sculpt.brush.strength) if bpy.context.tool_settings.sculpt.brush else None,
+        },
         "last_command": last_command,
         "last_error": last_error,
         "updated_at": time.time(),
@@ -145,24 +151,64 @@ def _execute_bridge_command(command):
         brush = brushes.get(str(payload.get("brush", "")))
         if not brush:
             raise ValueError("Unsupported sculpt brush")
-        if bpy.context.mode != "SCULPT":
-            bpy.ops.object.mode_set(mode="SCULPT")
-        bpy.ops.wm.tool_set_by_id(name=brush)
-        return {"brush": brush.rsplit(".", 1)[-1], "mode": bpy.context.mode}
+        obj = bpy.context.view_layer.objects.active
+        if obj is None or obj.type != "MESH":
+            raise ValueError("Select an active mesh before choosing a sculpt brush")
+        if obj.mode != "SCULPT":
+            override = _view3d_override()
+            if override:
+                with bpy.context.temp_override(**override, active_object=obj, object=obj):
+                    bpy.ops.object.mode_set(mode="SCULPT")
+            else:
+                bpy.ops.object.mode_set(mode="SCULPT")
+        override = _view3d_override()
+        if override:
+            with bpy.context.temp_override(**override):
+                bpy.ops.wm.tool_set_by_id(name=brush)
+        else:
+            bpy.ops.wm.tool_set_by_id(name=brush)
+        return {"brush": brush.rsplit(".", 1)[-1], "mode": bpy.context.mode, "object": obj.name}
     if kind == "SET_SCULPT_SYMMETRY":
-        if bpy.context.mode != "SCULPT":
-            bpy.ops.object.mode_set(mode="SCULPT")
-        bpy.context.tool_settings.sculpt.use_symmetry_x = bool(payload["enabled"])
-        return {"use_symmetry_x": bpy.context.tool_settings.sculpt.use_symmetry_x}
+        enabled = payload.get("enabled")
+        if not isinstance(enabled, bool):
+            raise ValueError("enabled must be boolean")
+        obj = bpy.context.view_layer.objects.active
+        if obj is None or obj.type != "MESH":
+            raise ValueError("Select an active mesh before changing sculpt symmetry")
+        if obj.mode != "SCULPT":
+            override = _view3d_override()
+            if override:
+                with bpy.context.temp_override(**override, active_object=obj, object=obj):
+                    bpy.ops.object.mode_set(mode="SCULPT")
+            else:
+                bpy.ops.object.mode_set(mode="SCULPT")
+        bpy.context.tool_settings.sculpt.use_symmetry_x = enabled
+        return {"use_symmetry_x": bpy.context.tool_settings.sculpt.use_symmetry_x, "object": obj.name}
     if kind == "SET_SCULPT_BRUSH_SETTINGS":
-        if bpy.context.mode != "SCULPT":
-            bpy.ops.object.mode_set(mode="SCULPT")
+        obj = bpy.context.view_layer.objects.active
+        if obj is None or obj.type != "MESH":
+            raise ValueError("Select an active mesh before changing brush settings")
+        if obj.mode != "SCULPT":
+            override = _view3d_override()
+            if override:
+                with bpy.context.temp_override(**override, active_object=obj, object=obj):
+                    bpy.ops.object.mode_set(mode="SCULPT")
+            else:
+                bpy.ops.object.mode_set(mode="SCULPT")
         brush = bpy.context.tool_settings.sculpt.brush
+        if brush is None:
+            raise RuntimeError("No active native sculpt brush")
         if "size" in payload:
-            brush.size = int(payload["size"])
+            size = int(payload["size"])
+            if not 1 <= size <= 5000:
+                raise ValueError("brush size must be between 1 and 5000")
+            brush.size = size
         if "strength" in payload:
-            brush.strength = float(payload["strength"])
-        return {"size": brush.size, "strength": brush.strength}
+            strength = float(payload["strength"])
+            if not 0.0 <= strength <= 1.0:
+                raise ValueError("brush strength must be between 0 and 1")
+            brush.strength = strength
+        return {"size": brush.size, "strength": brush.strength, "object": obj.name}
     if kind == "SAVE_PROJECT":
         raw = payload.get("path")
         if not raw:
