@@ -25,9 +25,9 @@ class SkillContractTests(unittest.TestCase):
     def test_character_pipeline_contract(self):
         pipeline = (ROOT / "scripts" / "character_pipeline.py").read_text(encoding="utf-8")
         for token in ("def build_character", "def animate_character", "Armature_Deform", "thigh.L", "forearm.R"):
+            self.assertIn(token, pipeline)
         for detail in ("NoseBridge", "NoseTip", "Mouth", "Finger_%s_%d", "ShoeSole_", "SockCuff_"):
             self.assertIn(detail, pipeline)
-            self.assertIn(token, pipeline)
 
     def test_schema(self):
         schema = json.loads((ROOT / "schemas" / "scene-request.schema.json").read_text(encoding="utf-8"))
