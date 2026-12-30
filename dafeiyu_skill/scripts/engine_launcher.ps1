@@ -49,11 +49,10 @@ if ($Serve) {
     $serverProcess = Start-Process -FilePath $engine -ArgumentList @("--background", "--python", $serverArg) -WorkingDirectory $skillRoot -PassThru
     Start-Sleep -Seconds 2
 
-    $nativeUi = Join-Path $PSScriptRoot "dafeiyu_blender_ui.py"
-    if (!(Test-Path -LiteralPath $nativeUi -PathType Leaf)) {
-        throw "Native BlenderDA UI bridge is missing: $nativeUi"
+    if (!(Test-Path -LiteralPath $nativeUiBootstrap -PathType Leaf)) {
+        throw "Native BlenderDA UI bootstrap is missing: $nativeUiBootstrap"
     }
-    $uiArg = '"' + $nativeUi + '"'
+    $uiArg = '"' + $nativeUiBootstrap + '"'
     $uiProcess = Start-Process -FilePath $engine -ArgumentList @("--python", $uiArg) -WorkingDirectory $skillRoot -PassThru
     Start-Sleep -Seconds 3
 
