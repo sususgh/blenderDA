@@ -15,6 +15,12 @@ ENGINE = Path(os.environ.get("DAFEIYU_ENGINE", str(ROOT / "runtime" / "windows-x
 WORKER = ROOT / "scripts" / "blenderda_worker.py"
 UI = ROOT / "workstation" / "index.html"
 DATA = ROOT / "workspace" / "sessions"
+BRIDGE = ROOT / "workspace" / "bridge"
+INBOX = BRIDGE / "inbox"
+OUTBOX = BRIDGE / "outbox"
+STATUS_FILE = BRIDGE / "status.json"
+UI_COMMANDS = {"PING", "CREATE_PRIMITIVE", "SET_TRANSFORM", "ENTER_SCULPT",
+               "EXIT_SCULPT", "SAVE_PROJECT", "UNDO", "REDO"}
 TASKS = {}
 LOCK = threading.RLock()
 HOST = "127.0.0.1"
@@ -90,9 +96,34 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(body)
             return
         if path == "/api/health":
+            ui_status = {}
+            if STATUS_FILE.is_file():
+                try:
+                    ui_status = json.loads(STATUS_FILE.read_text(encoding="utf-8"))
+                except (OSError, json.JSONDecodeError):
+                    ui_status = {}
+            ui_connected = bool(ui_status.get("ui_process")) and time.time() - ui_status.get("updated_at", 0) < 10
             return self.send_json(200, {"ok": True, "engine": "BlenderDA",
-                                        "engine_exists": ENGINE.is_file(), "port": PORT})
+                                        "engine_exists": ENGINE.is_file(), "ui_connected": ui_connected,
+                                        "ui_status": ui_status, "port": PORT})
+        if path == "/api/viewport/status":
+            if not STATUS_FILE.is_file():
+                return self.send_json(503, {"ok": False, "ui_connected": False,
+                                            "error": "Interactive BlenderDA UI is not connected"})
+            try:
+                status = json.loads(STATUS_FILE.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                return self.send_json(503, {"ok": False, "error": "UI status is unavailable"})
+            return self.send_json(200, status)
         parts = path.strip("/").split("/")
+        if len(parts) == 4 and parts[:3] == ["api", "viewport", "commands"]:
+            result_path = OUTBOX / (parts[3] + ".json")
+            if not result_path.is_file():
+                return self.send_json(202, {"command_id": parts[3], "status": "pending"})
+            try:
+                return self.send_json(200, json.loads(result_path.read_text(encoding="utf-8")))
+            except (OSError, json.JSONDecodeError):
+                return self.send_json(500, {"error": "command result is unreadable"})
         if len(parts) == 4 and parts[:2] == ["api", "tasks"] and parts[3] == "preview":
             with LOCK:
                 task = TASKS.get(parts[2])
@@ -116,13 +147,30 @@ class Handler(BaseHTTPRequestHandler):
         return self.send_json(404, {"error": "not found"})
 
     def do_POST(self):
-        if urlparse(self.path).path != "/api/tasks":
+        path = urlparse(self.path).path
+        if path not in ("/api/tasks", "/api/viewport/commands"):
             return self.send_json(404, {"error": "not found"})
         try:
             length = int(self.headers.get("Content-Length", "0"))
             if length <= 0 or length > 2 * 1024 * 1024:
                 return self.send_json(413, {"error": "request body must be 1..2097152 bytes"})
             request = json.loads(self.rfile.read(length).decode("utf-8"))
+            if path == "/api/viewport/commands":
+                if not isinstance(request, dict) or request.get("command") not in UI_COMMANDS:
+                    return self.send_json(400, {"error": "command must be one of the allow-listed BlenderDA UI commands",
+                                                "allowed": sorted(UI_COMMANDS)})
+                if not isinstance(request.get("payload", {}), dict):
+                    return self.send_json(400, {"error": "payload must be a JSON object"})
+                if not STATUS_FILE.is_file():
+                    return self.send_json(503, {"error": "Interactive BlenderDA UI is not connected"})
+                command_id = uuid.uuid4().hex
+                INBOX.mkdir(parents=True, exist_ok=True)
+                command_path = INBOX / (command_id + ".json")
+                temp_path = command_path.with_suffix(".tmp")
+                temp_path.write_text(json.dumps(request, ensure_ascii=False), encoding="utf-8")
+                os.replace(str(temp_path), str(command_path))
+                return self.send_json(202, {"command_id": command_id, "status": "queued",
+                                            "result_url": "/api/viewport/commands/" + command_id})
             if not isinstance(request, dict) or not isinstance(request.get("objects", []), list):
                 return self.send_json(400, {"error": "expected a scene-request JSON object"})
             if not isinstance(request.get("project_name"), str) or not request["project_name"].strip():
@@ -147,6 +195,8 @@ def main():
     if not ENGINE.is_file():
         raise SystemExit("Bundled BlenderDA runtime not found: " + str(ENGINE))
     DATA.mkdir(parents=True, exist_ok=True)
+    INBOX.mkdir(parents=True, exist_ok=True)
+    OUTBOX.mkdir(parents=True, exist_ok=True)
     httpd = ThreadingHTTPServer((HOST, PORT), Handler)
     print("DAFEIYU_BRIDGE_READY=http://%s:%s" % (HOST, PORT), flush=True)
     httpd.serve_forever()
