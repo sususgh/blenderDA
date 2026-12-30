@@ -19,12 +19,15 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\engine_launcher.ps
 ## 本地工作站首版
 
 Windows 完整包可通过 `scripts/engine_launcher.ps1 -Interactive` 直接启动随包 BlenderDA 的原生桌面 UI，并在真实 3D View 侧栏显示“大肥鱼”控制面板。`-Serve` 仍保留为本地结构化任务桥接/旧版任务面板模式，默认地址为 `http://127.0.0.1:8765/`。本地桥接接口：
-- `GET /api/health`：检查桥接服务和随包引擎。
+- `GET /api/health`：检查桥接服务、随包引擎和原生 UI 心跳。
+- `GET /api/viewport/status`：读取真实 BlenderDA UI 的活动对象、模式和场景状态。
+- `POST /api/viewport/commands`：向真实 UI 提交白名单命令；支持 PING、CREATE_PRIMITIVE、SET_TRANSFORM、ENTER_SCULPT、EXIT_SCULPT、SAVE_PROJECT、UNDO、REDO。
+- `GET /api/viewport/commands/{command_id}`：读取原生 UI 命令执行结果。
 - `POST /api/tasks`：提交符合 scene-request schema 的 JSON 任务，返回 task_id。
 - `GET /api/tasks/{task_id}`：读取真实任务状态、事件和结果。
 - `GET /api/tasks/{task_id}/preview`：读取任务完成后的 PNG 渲染预览。
 
-DSH 的 Skill 执行器可调用上述本地接口；当前这是本机任务适配层，不等同于 DSH 原生聊天 UI 已完成集成。当前工作站是第一阶段任务面板和渲染结果预览，不是最终实时交互式 3D 视口。
+DSH 的 Skill 执行器可调用上述本地接口。当前已具备真正的 BlenderDA 原生窗口、原生雕刻面板和本地命令队列；鼠标雕刻由 BlenderDA 自身的 Sculpt Mode 处理，不是 HTML 模拟。自然语言到 DSH 对话的自动接线、连续高精度角色雕刻规划、实时任务编排和端到端无人值守验收仍在开发中，不能将当前阶段描述为完整成品。
 
 ## AI 工作站目标
 
