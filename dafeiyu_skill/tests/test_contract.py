@@ -60,7 +60,7 @@ class SkillContractTests(unittest.TestCase):
 
     def test_native_addon_registers_real_sculpt_tools(self):
         addon = (ROOT / "blenderda_addon" / "__init__.py").read_text(encoding="utf-8")
-        for token in ("bpy.types.Panel", "bl_idname = \"VIEW_3D\"",
+        for token in ("bpy.types.Panel", 'bl_space_type = "VIEW_3D"',
                       "bpy.ops.object.mode_set(mode=\"SCULPT\")",
                       "builtin_brush.Draw", "use_symmetry_x"):
             self.assertIn(token, addon)
