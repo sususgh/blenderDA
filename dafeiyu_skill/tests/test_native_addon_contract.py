@@ -27,6 +27,35 @@ class NativeAddonContractTests(unittest.TestCase):
         ):
             self.assertIn(token, source)
 
+    def test_session_server_validates_native_sculpt_commands(self):
+        import importlib.util
+        server_path = ROOT / "scripts" / "session_server.py"
+        spec = importlib.util.spec_from_file_location("dafeiyu_session_server", server_path)
+        server = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(server)
+        command, payload = server.validate_ui_command({
+            "command": "SET_SCULPT_BRUSH_SETTINGS",
+            "payload": {"size": 72, "strength": 0.35},
+        })
+        self.assertEqual(command, "SET_SCULPT_BRUSH_SETTINGS")
+        self.assertEqual(payload, {"size": 72, "strength": 0.35})
+        with self.assertRaises(ValueError):
+            server.validate_ui_command({
+                "command": "CREATE_PRIMITIVE",
+                "payload": {"primitive": "RUN_ARBITRARY_CODE"},
+            })
+        with self.assertRaises(ValueError):
+            server.validate_ui_command({
+                "command": "SET_SCULPT_BRUSH_SETTINGS",
+                "payload": {"strength": 9},
+            })
+
+    def test_interactive_mode_starts_server_and_native_ui(self):
+        launcher = (ROOT / "scripts" / "engine_launcher.ps1").read_text(encoding="utf-8")
+        self.assertIn("if ($Interactive -or $Serve)", launcher)
+        self.assertIn("session_server.py", launcher)
+        self.assertIn("launch_native_ui.py", launcher)
+
     def test_no_fake_html_viewport_claim(self):
         readme = (ADDON / "README.md").read_text(encoding="utf-8")
         self.assertIn("真实 3D 视图右侧侧栏", readme)
