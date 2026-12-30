@@ -209,6 +209,55 @@ def _execute_bridge_command(command):
                 raise ValueError("brush strength must be between 0 and 1")
             brush.strength = strength
         return {"size": brush.size, "strength": brush.strength, "object": obj.name}
+    if kind == "SCULPT_STROKE":
+        obj = bpy.context.view_layer.objects.active
+        if obj is None or obj.type != "MESH":
+            raise ValueError("Select a mesh object before sending a sculpt stroke")
+        if obj.mode != "SCULPT":
+            override = _view3d_override()
+            if override:
+                with bpy.context.temp_override(**override, active_object=obj, object=obj):
+                    bpy.ops.object.mode_set(mode="SCULPT")
+            else:
+                bpy.ops.object.mode_set(mode="SCULPT")
+        override = _view3d_override()
+        if not override:
+            raise RuntimeError("A visible 3D View region is required for native sculpt strokes")
+        region = override["region"]
+        points = payload["points"]
+        stroke_property = bpy.ops.sculpt.brush_stroke.get_rna_type().properties.get("stroke")
+        if stroke_property is None or not hasattr(stroke_property, "fixed_type"):
+            raise RuntimeError("This BlenderDA build does not expose native sculpt stroke elements")
+        element_properties = stroke_property.fixed_type.properties
+        stroke = []
+        for index, point in enumerate(points):
+            x = int(round(float(point["x"]) * max(1, region.width - 1)))
+            y = int(round(float(point["y"]) * max(1, region.height - 1)))
+            values = {
+                "name": "Dafeiyu AI Stroke",
+                "mouse": (x, y),
+                "mouse_event": (x, y),
+                "pressure": float(point.get("pressure", 1.0)),
+                "size": int(payload.get("size", bpy.context.tool_settings.sculpt.brush.size)),
+                "x_tilt": 0.0,
+                "y_tilt": 0.0,
+                "is_start": index == 0,
+                "time": index * 0.02,
+            }
+            element = {}
+            for key, value in values.items():
+                prop = element_properties.get(key)
+                if prop is not None and not prop.is_readonly:
+                    element[key] = value
+            stroke.append(element)
+        with bpy.context.temp_override(**override, active_object=obj, object=obj):
+            if not bpy.ops.sculpt.brush_stroke.poll():
+                raise RuntimeError("Native sculpt brush stroke is unavailable in the current viewport context")
+            result = bpy.ops.sculpt.brush_stroke(stroke=stroke)
+        if "FINISHED" not in result:
+            raise RuntimeError("BlenderDA rejected the native sculpt stroke: " + str(result))
+        return {"object": obj.name, "mode": obj.mode, "points": len(stroke),
+                "native_operator": "bpy.ops.sculpt.brush_stroke", "result": sorted(result)}
     if kind == "SAVE_PROJECT":
         raw = payload.get("path")
         if not raw:
