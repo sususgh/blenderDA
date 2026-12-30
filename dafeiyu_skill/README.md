@@ -16,6 +16,16 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\engine_launcher.ps
 
 启动器只从包内 `runtime/<platform>/` 寻找 BlenderDA；不会偷偷回退到系统软件。
 
+## 本地工作站首版
+
+Windows 完整包可通过 `scripts/engine_launcher.ps1 -Serve` 启动本地工作站，默认地址为 `http://127.0.0.1:8765/`。本地桥接接口：
+- `GET /api/health`：检查桥接服务和随包引擎。
+- `POST /api/tasks`：提交符合 scene-request schema 的 JSON 任务，返回 task_id。
+- `GET /api/tasks/{task_id}`：读取真实任务状态、事件和结果。
+- `GET /api/tasks/{task_id}/preview`：读取任务完成后的 PNG 渲染预览。
+
+DSH 的 Skill 执行器可调用上述本地接口；当前这是本机任务适配层，不等同于 DSH 原生聊天 UI 已完成集成。当前工作站是第一阶段任务面板和渲染结果预览，不是最终实时交互式 3D 视口。
+
 ## AI 工作站目标
 
 完整工作站界面、实时视口、鼠标控制、显卡适配、网络参考搜索和图片参考流程的详细规格见 [WORKSTATION_SPEC.md](./WORKSTATION_SPEC.md)。这些是后续开发与验收目标，不代表当前 Skill 已经全部实现。
